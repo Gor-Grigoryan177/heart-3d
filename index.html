@@ -5,32 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#050103">
 <title>Cor — интерактивное 3D-сердце</title>
-<meta name="description" content="Interactive beating 3D anatomical heart: wet living tissue, coronary arteries and veins, pulse wave, 360° orbit. Single HTML file, Three.js.">
+<meta name="description" content="Interactive beating 3D anatomical heart: wet living tissue, coronary vessels, cut-away with beating valves, anatomy labels, quiz and heartbeat sound. Single HTML file, Three.js.">
 <meta property="og:title" content="Heart 3D — interactive anatomical heart">
-<meta property="og:description" content="A beating, wet, glowing anatomical heart in real time. One HTML file, Three.js.">
+<meta property="og:description" content="A beating, wet, glowing anatomical heart in real time: cut-away with working valves, labels and a quiz. One HTML file.">
 <meta property="og:image" content="https://gor-grigoryan177.github.io/heart-3d/preview.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
-    --glass: rgba(22, 6, 10, 0.42);
-    --line: rgba(255, 190, 190, 0.10);
+    --glass: rgba(22, 6, 10, 0.44);
+    --glass2: rgba(28, 8, 12, 0.62);
+    --line: rgba(255, 190, 190, 0.11);
     --text: #f6e9ea;
     --muted: rgba(246, 225, 228, 0.56);
     --accent: #ff2d46;
     --accent2: #ff7a4d;
     --vein: #3d63ff;
+    --gold: #ffc56b;
+    --ok: #46f0a0;
+    --bad: #ff4b5c;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #040103; color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
-    -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  button { font: inherit; color: inherit; }
 
   /* ---------- brand ---------- */
   .brand { position: fixed; top: max(22px, env(safe-area-inset-top)); left: 26px; pointer-events: none; z-index: 3;
-    opacity: 0; transform: translateY(-6px); transition: opacity 1.4s ease .3s, transform 1.4s ease .3s; }
+    opacity: 0; transform: translateY(-6px); transition: opacity 1.2s ease .3s, transform 1.2s ease .3s; }
   .ready .brand { opacity: 1; transform: none; }
+  .ready.card-open .brand { opacity: 0; transition-delay: 0s; }
   .brand .eyebrow { font-size: 10.5px; letter-spacing: .34em; text-transform: uppercase; color: var(--muted); }
   .brand h1 { font-weight: 300; font-size: 26px; letter-spacing: .02em; margin-top: 6px; }
   .brand h1 b { font-weight: 650; background: linear-gradient(90deg, #ff4a5e, #ff9a6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -43,28 +49,50 @@
   .hint.gone { opacity: 0 !important; }
 
   /* ---------- control panel ---------- */
-  #panel { position: fixed; z-index: 4; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); width: 330px;
-    padding: 16px 18px 14px; border-radius: 20px; background: var(--glass);
+  #panel { position: fixed; z-index: 6; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); width: 352px;
+    padding: 15px 17px 12px; border-radius: 22px; background: var(--glass);
     border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
     -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
     opacity: 0; transform: translateY(14px); transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s; }
   .ready #panel { opacity: 1; transform: none; }
-  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .bpm { min-width: 62px; line-height: 1; }
-  .bpm b { font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; }
+  .bpm { min-width: 58px; line-height: 1; }
+  .bpm b { font-size: 29px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .bpm small { display: block; font-size: 9.5px; letter-spacing: .28em; color: var(--muted); margin-top: 5px; }
   .bpm .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: 6px;
     box-shadow: 0 0 10px var(--accent); transition: transform .08s ease, opacity .2s; }
-  #ecg { flex: 1; height: 40px; width: 100%; min-width: 0; }
-  #toggle { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 12px; border-radius: 12px;
+  #ecg { flex: 1; height: 38px; width: 100%; min-width: 0; }
+  .ibtn { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); transition: background .2s, border-color .2s, transform .1s, box-shadow .3s; }
+  .ibtn:hover { background: rgba(255,255,255,.1); }
+  .ibtn:active { transform: scale(.94); }
+  .ibtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ibtn.on { border-color: rgba(255,120,130,.55); background: rgba(255,60,80,.2); box-shadow: 0 0 18px rgba(255,45,70,.35); }
+  #snd .waves { opacity: 0; transition: opacity .2s; }
+  #snd.on .waves { opacity: 1; }
+  #snd.on .mute { opacity: 0; }
+  #toggle { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px 0 11px; border-radius: 12px;
     border: 1px solid rgba(255,120,130,.28); background: linear-gradient(180deg, rgba(255,60,80,.22), rgba(255,40,60,.10));
-    color: var(--text); font: inherit; font-size: 13px; font-weight: 550; letter-spacing: .01em; cursor: pointer;
-    transition: background .2s, border-color .2s, transform .1s; }
+    font-size: 13px; font-weight: 550; letter-spacing: .01em; cursor: pointer; transition: background .2s, border-color .2s, transform .1s; }
   #toggle:hover { background: linear-gradient(180deg, rgba(255,70,90,.34), rgba(255,40,60,.16)); border-color: rgba(255,140,150,.5); }
   #toggle:active { transform: scale(.96); }
   #toggle svg { width: 14px; height: 14px; fill: currentColor; }
-  .ctl { display: block; padding: 8px 0 6px; }
-  .ctl .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 9px; }
+
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+  .chip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 7px; border-radius: 13px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.04); font-size: 11.5px; font-weight: 560; letter-spacing: .01em; color: rgba(246,233,234,.78);
+    transition: background .25s, border-color .25s, color .25s, transform .12s, box-shadow .3s; }
+  .chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .chip:hover { background: rgba(255,255,255,.08); color: var(--text); }
+  .chip:active { transform: scale(.95); }
+  .chip.on { color: #fff; border-color: rgba(255,120,130,.55); background: linear-gradient(180deg, rgba(255,60,80,.32), rgba(255,40,60,.12)); box-shadow: 0 6px 22px rgba(255,45,70,.25); }
+  .chip.busy::after { content: ""; position: absolute; inset: -1px; border-radius: 13px; border: 1.5px solid transparent; border-top-color: var(--gold); animation: spin .8s linear infinite; }
+  .chip.nudge { animation: nudge 2.4s ease-in-out infinite; }
+  @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,197,107,0) } 50% { box-shadow: 0 0 0 4px rgba(255,197,107,.18), 0 0 22px rgba(255,197,107,.35) } }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  .ctl { display: block; padding: 7px 0 4px; }
+  .ctl .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 8px; }
   .ctl .top span:first-child { color: rgba(246,233,234,.86); }
   .ctl .val { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
   input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; touch-action: pan-x; }
@@ -76,19 +104,141 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; margin-top: -7px;
     background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(255,60,80,.22), 0 0 16px var(--c2); transition: transform .15s; }
   input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
-  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 0;
-    box-shadow: 0 0 0 4px rgba(255,60,80,.22), 0 0 16px var(--c2); }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(255,60,80,.22), 0 0 16px var(--c2); }
   #bpm { --c1: #ff7a4d; --c2: #ff2d46; }
   #glow { --c1: #3d63ff; --c2: #ff2d46; }
 
+  /* ---------- overlay: hotspots + leader lines ---------- */
+  #lines { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
+  #lines path { fill: none; stroke: rgba(255,214,190,.55); stroke-width: 1; stroke-dasharray: 140; stroke-dashoffset: 140; transition: stroke-dashoffset .7s cubic-bezier(.3,.7,.2,1), opacity .4s; opacity: 0; }
+  #lines path.on { stroke-dashoffset: 0; opacity: 1; }
+  #lines path.sel { stroke: var(--gold); stroke-width: 1.4; }
+  #hotspots { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  .hs { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .hs .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: auto; cursor: pointer;
+    transform: scale(0); opacity: 0; transition: transform .5s cubic-bezier(.3,1.6,.5,1), opacity .3s; }
+  .hs .dot::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff, 0 0 18px var(--accent); }
+  .hs .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75); animation: ping2 2.2s ease-out infinite; }
+  .hs.vein .dot::before { box-shadow: 0 0 10px #fff, 0 0 18px var(--vein); }
+  .hs.valve .dot::before { box-shadow: 0 0 10px #fff, 0 0 18px var(--gold); }
+  @keyframes ping2 { 0% { transform: scale(.45); opacity: 1 } 80%, 100% { transform: scale(1.6); opacity: 0 } }
+  .hs .lbl { position: absolute; white-space: nowrap; line-height: 1.15; pointer-events: auto; cursor: pointer; font-size: 12px; font-weight: 560; letter-spacing: .01em;
+    padding: 5px 10px 5px 9px; border-radius: 10px; background: rgba(20,6,10,.55); border: 1px solid rgba(255,220,210,.16);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    opacity: 0; transform: translateY(6px); transition: opacity .45s ease, transform .55s cubic-bezier(.2,.9,.2,1), background .2s, border-color .2s; }
+  .hs .lbl i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .hs.vein .lbl i { background: var(--vein); box-shadow: 0 0 8px var(--vein); }
+  .hs.valve .lbl i { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .hs.on .dot { transform: scale(1); opacity: 1; }
+  .hs.on .lbl { opacity: 1; transform: none; }
+  .hs .lbl:hover, .hs.sel .lbl { background: rgba(255,170,90,.22); border-color: rgba(255,197,107,.6); }
+
+  /* ---------- floating tags / peek / toast ---------- */
+  #tag { position: fixed; z-index: 7; left: 0; top: 0; pointer-events: none; padding: 9px 14px 10px; border-radius: 14px;
+    background: rgba(24,7,11,.7); border: 1px solid rgba(255,214,190,.2); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); opacity: 0; transform: translate(-50%, calc(-100% - 18px)) scale(.85); transition: opacity .35s, transform .5s cubic-bezier(.2,1.4,.4,1); }
+  #tag.on { opacity: 1; transform: translate(-50%, calc(-100% - 24px)) scale(1); }
+  #tag b { display: block; font-size: 15px; font-weight: 620; }
+  #tag span { display: block; font-size: 11px; color: var(--muted); font-style: italic; margin-top: 2px; }
+  #tag::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+    background: rgba(24,7,11,.7); border-right: 1px solid rgba(255,214,190,.2); border-bottom: 1px solid rgba(255,214,190,.2); }
+  #tagPing { position: fixed; z-index: 7; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; pointer-events: none;
+    border: 2px solid var(--gold); opacity: 0; }
+  #tagPing.go { animation: tapRing .7s ease-out; }
+  @keyframes tapRing { 0% { transform: scale(.2); opacity: 1 } 100% { transform: scale(1.4); opacity: 0 } }
+
+  #peek { position: fixed; z-index: 5; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+  #peek.on { opacity: 1; }
+  #peek .ring { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: auto; cursor: pointer; }
+  #peek .ring::before { content: ""; position: absolute; inset: 17px; border-radius: 50%; background: rgba(255,214,170,.95); box-shadow: 0 0 16px #ffd2a0, 0 0 30px rgba(255,140,80,.8); animation: core 1.2s ease-in-out infinite; }
+  #peek .ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,214,170,.9); animation: ping2 1.6s ease-out infinite; }
+  @keyframes core { 0%, 100% { transform: scale(.8) } 50% { transform: scale(1.1) } }
+  #peek .bub { position: absolute; left: 0; bottom: 34px; transform: translateX(-50%); white-space: nowrap; pointer-events: auto; cursor: pointer;
+    padding: 10px 16px; border-radius: 16px; font-size: 13.5px; font-weight: 600; letter-spacing: .01em;
+    background: linear-gradient(180deg, rgba(255,170,100,.3), rgba(255,80,70,.22)); border: 1px solid rgba(255,214,170,.55);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.4), 0 0 24px rgba(255,140,80,.25);
+    animation: bob 2.6s ease-in-out infinite; }
+  #peek .bub small { display: block; font-size: 11px; font-weight: 450; color: rgba(255,235,225,.75); margin-top: 2px; }
+  @keyframes bob { 0%, 100% { transform: translate(-50%, 0) } 50% { transform: translate(-50%, -5px) } }
+
+  #toast { position: fixed; z-index: 9; left: 50%; top: max(20px, env(safe-area-inset-top)); max-width: min(92vw, 460px); padding: 11px 16px; border-radius: 14px;
+    font-size: 13px; line-height: 1.45; text-align: center; background: rgba(24,7,11,.74); border: 1px solid rgba(255,214,190,.18);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.4); pointer-events: none;
+    opacity: 0; transform: translate(-50%, -12px); transition: opacity .4s, transform .5s cubic-bezier(.2,.9,.2,1); }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  #home { position: fixed; z-index: 6; right: 24px; top: max(84px, calc(env(safe-area-inset-top) + 64px)); width: 42px; height: 42px; border-radius: 14px; cursor: pointer;
+    display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    opacity: 0; pointer-events: none; transform: scale(.8); transition: opacity .3s, transform .3s; }
+  #home.on { opacity: 1; pointer-events: auto; transform: none; }
+  #home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- info card ---------- */
+  #card { position: fixed; z-index: 7; left: 24px; top: max(24px, env(safe-area-inset-top)); width: 340px; padding: 18px 20px 16px; border-radius: 22px;
+    background: var(--glass2); border: 1px solid var(--line); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    opacity: 0; pointer-events: none; transform: translateX(-24px) scale(.98); transition: opacity .45s ease, transform .6s cubic-bezier(.2,.9,.2,1); }
+  #card.on { opacity: 1; pointer-events: auto; transform: none; }
+  #card .cat { display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  #card .cat i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  #card h2 { font-size: 24px; font-weight: 620; letter-spacing: -.01em; margin-top: 10px; line-height: 1.15; }
+  #card .lat { font-size: 12.5px; color: var(--gold); font-style: italic; margin-top: 4px; opacity: .9; }
+  #card p { font-size: 13.5px; line-height: 1.55; color: rgba(246,233,234,.86); margin-top: 12px; }
+  #card .nav { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  #card .nav .count { flex: 1; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #card .x { position: absolute; right: 12px; top: 12px; width: 32px; height: 32px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); cursor: pointer; display: grid; place-items: center; }
+  #card .x svg, #card .nav svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #card .reveal > * { opacity: 0; transform: translateY(8px); }
+  #card.on .reveal > * { animation: rise .55s cubic-bezier(.2,.9,.2,1) forwards; }
+  #card.on .reveal > *:nth-child(2) { animation-delay: .06s } #card.on .reveal > *:nth-child(3) { animation-delay: .12s } #card.on .reveal > *:nth-child(4) { animation-delay: .18s }
+  @keyframes rise { to { opacity: 1; transform: none } }
+  .pill { height: 34px; padding: 0 14px; border-radius: 11px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 560; transition: background .2s, transform .1s; }
+  .pill:hover { background: rgba(255,255,255,.12); }
+  .pill:active { transform: scale(.96); }
+  .pill.primary { border-color: rgba(255,120,130,.45); background: linear-gradient(180deg, rgba(255,60,80,.38), rgba(255,40,60,.16)); }
+
+  /* ---------- quiz ---------- */
+  #quiz { position: fixed; z-index: 8; left: 50%; top: max(20px, env(safe-area-inset-top)); width: min(420px, calc(100vw - 24px)); padding: 16px 18px 15px; border-radius: 22px;
+    background: var(--glass2); border: 1px solid var(--line); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    opacity: 0; pointer-events: none; transform: translate(-50%, -20px) scale(.97); transition: opacity .45s, transform .6s cubic-bezier(.2,.9,.2,1); }
+  #quiz.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  #quiz .row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); letter-spacing: .06em; }
+  #quiz .score { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gold); font-weight: 650; font-variant-numeric: tabular-nums; }
+  #quiz .score.bump { animation: bump .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bump { 0% { transform: scale(1) } 40% { transform: scale(1.45) } 100% { transform: scale(1) } }
+  #quiz .bar { height: 3px; border-radius: 3px; background: rgba(255,255,255,.1); margin: 10px 0 12px; overflow: hidden; }
+  #quiz .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--accent)); transition: width .6s cubic-bezier(.2,.9,.2,1); }
+  #quiz .ask { font-size: 12px; color: var(--muted); letter-spacing: .16em; text-transform: uppercase; }
+  #quiz .target { font-size: 24px; font-weight: 650; margin-top: 4px; letter-spacing: -.01em; line-height: 1.2; }
+  #quiz .target.swap { animation: swapIn .55s cubic-bezier(.2,.9,.2,1); }
+  @keyframes swapIn { 0% { opacity: 0; transform: translateY(10px); filter: blur(4px) } 100% { opacity: 1; transform: none; filter: none } }
+  #quiz .fb { min-height: 20px; margin-top: 8px; font-size: 13px; font-weight: 560; }
+  #quiz .fb.ok { color: var(--ok); } #quiz .fb.bad { color: #ff8a8f; }
+  #quiz .acts { display: flex; gap: 8px; margin-top: 10px; }
+  #quiz.shake { animation: shake .45s; }
+  @keyframes shake { 0%, 100% { transform: translate(-50%, 0) } 20% { transform: translate(calc(-50% - 9px), 0) } 40% { transform: translate(calc(-50% + 8px), 0) } 60% { transform: translate(calc(-50% - 5px), 0) } 80% { transform: translate(calc(-50% + 3px), 0) } }
+  #quiz.glow { box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(70,240,160,.6), 0 0 40px rgba(70,240,160,.35); }
+  #quiz .result { display: none; text-align: center; padding: 4px 0 2px; }
+  #quiz.done .result { display: block; } #quiz.done .play { display: none; }
+  #quiz .result svg { width: 132px; height: 132px; display: block; margin: 4px auto 0; transform: rotate(-90deg); }
+  #quiz .result circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+  #quiz .result .bg { stroke: rgba(255,255,255,.08); }
+  #quiz .result .fg { stroke: url(#qg); stroke-dasharray: 339.3; stroke-dashoffset: 339.3; transition: stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1); }
+  #quiz .result .num { margin-top: -88px; height: 88px; font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  #quiz .result .num small { font-size: 15px; color: var(--muted); }
+  #quiz .result h3 { font-size: 20px; font-weight: 650; margin-top: 8px; }
+  #quiz .result p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  #quiz .result .acts { justify-content: center; margin-top: 14px; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
+
   /* ---------- loader ---------- */
-  #loader { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none;
-    transition: opacity 1.2s ease; }
+  #loader { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none; transition: opacity 1.2s ease; }
   .ready #loader { opacity: 0; }
   .ld { text-align: center; }
   .ld .ring { width: 54px; height: 54px; margin: 0 auto 20px; border-radius: 50%; position: relative; }
-  .ld .ring::before, .ld .ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255,60,80,.6);
-    animation: ping 1.1s cubic-bezier(.2,.6,.3,1) infinite; }
+  .ld .ring::before, .ld .ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255,60,80,.6); animation: ping 1.1s cubic-bezier(.2,.6,.3,1) infinite; }
   .ld .ring::after { animation-delay: .28s; }
   .ld .core { position: absolute; inset: 20px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 24px var(--accent); animation: beat 1.1s infinite; }
   @keyframes ping { 0% { transform: scale(.4); opacity: 1 } 100% { transform: scale(1.5); opacity: 0 } }
@@ -104,11 +254,21 @@
     .brand h1 { font-size: 21px; }
     .legend { gap: 10px; font-size: 10px; }
     .hint { display: none; }
-    #panel { left: 12px; right: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 12px 14px 10px; border-radius: 18px; }
-    .head { margin-bottom: 6px; }
-    .bpm b { font-size: 26px; }
-    .ctl { padding: 5px 0 3px; }
-    .ctl .top { margin-bottom: 6px; }
+    #panel { left: 10px; right: 10px; width: auto; bottom: max(10px, env(safe-area-inset-bottom)); padding: 11px 12px 8px; border-radius: 20px; }
+    .head { margin-bottom: 8px; gap: 8px; }
+    .bpm { min-width: 50px; }
+    .bpm b { font-size: 25px; }
+    #toggle { padding: 0 11px 0 10px; font-size: 12.5px; }
+    .chip { padding: 7px 2px 6px; font-size: 11px; }
+    .ctl { padding: 4px 0 2px; }
+    .ctl .top { margin-bottom: 5px; font-size: 12px; }
+    #card { left: 10px; right: 10px; width: auto; top: max(12px, env(safe-area-inset-top)); padding: 15px 16px 13px; }
+    #card h2 { font-size: 21px; margin-top: 8px; }
+    #card p { font-size: 13px; margin-top: 9px; }
+    #card .nav { margin-top: 12px; }
+    #quiz { top: max(12px, env(safe-area-inset-top)); }
+    #home { right: 12px; top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--panelH, 230px) + 10px); }
+    .hs .lbl { font-size: 11px; padding: 4px 8px 4px 7px; }
   }
 </style>
 <script type="importmap">
@@ -120,23 +280,75 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<svg id="lines" aria-hidden="true"></svg>
+<div id="hotspots"></div>
 
 <div class="brand">
   <div class="eyebrow">Cor humanum · 3D</div>
   <h1>Анатомия <b>сердца</b></h1>
   <div class="legend"><span><i style="background:#ff2d46;box-shadow:0 0 8px #ff2d46"></i>Артерии</span><span><i style="background:#3d63ff;box-shadow:0 0 8px #3d63ff"></i>Вены</span></div>
 </div>
-<div class="hint" id="hint">Перетащите — вращение 360°<br>Колесо / щипок — масштаб</div>
+<div class="hint" id="hint">Перетащите — вращение 360°<br>Колесо / щипок — масштаб<br>Нажмите на часть сердца — узнаете название</div>
+
+<div id="peek"><div class="bub" id="peekBub">Нажми, чтобы заглянуть внутрь<small>Увидишь камеры и клапаны в работе</small></div><div class="ring" id="peekRing"></div></div>
+<div id="tag"><b id="tagName"></b><span id="tagLat"></span></div>
+<div id="tagPing"></div>
+<div id="toast"></div>
+<button id="home" type="button" aria-label="Вернуть вид"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+
+<div id="card" role="dialog" aria-live="polite">
+  <button class="x" id="cardX" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="reveal">
+    <div class="cat"><i id="cardDot"></i><span id="cardCat"></span></div>
+    <h2 id="cardName"></h2>
+    <div class="lat" id="cardLat"></div>
+    <p id="cardText"></p>
+  </div>
+  <div class="nav">
+    <button class="pill" id="cardPrev" type="button" aria-label="Предыдущая"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span class="count" id="cardCount"></span>
+    <button class="pill primary" id="cardNext" type="button">Дальше<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+</div>
+
+<div id="quiz" role="dialog" aria-live="polite">
+  <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="qg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc56b"/><stop offset="1" stop-color="#ff2d46"/></linearGradient></defs></svg>
+  <div class="play">
+    <div class="row"><span id="qNum">Вопрос 1 из 8</span><span class="score" id="qScore">★ 0</span></div>
+    <div class="bar"><i id="qBar"></i></div>
+    <div class="ask">Найди на сердце</div>
+    <div class="target" id="qTarget">—</div>
+    <div class="fb" id="qFb"></div>
+    <div class="acts"><button class="pill" id="qHint" type="button">Подсказка</button><button class="pill" id="qSkip" type="button">Пропустить</button><span style="flex:1"></span><button class="pill" id="qExit" type="button">Выйти</button></div>
+  </div>
+  <div class="result">
+    <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="qRing" cx="60" cy="60" r="54"/></svg>
+    <div class="num"><span id="qFinal">0</span><small id="qOf"> / 8</small></div>
+    <h3 id="qTitle"></h3>
+    <p id="qSub"></p>
+    <div class="acts"><button class="pill primary" id="qAgain" type="button">Ещё раз</button><button class="pill" id="qDone" type="button">Готово</button></div>
+  </div>
+</div>
+<canvas id="fx"></canvas>
 
 <div id="panel" role="group" aria-label="Панель управления">
   <div class="head">
     <div class="bpm"><b id="bpmBig">60</b><span class="dot" id="dot"></span><small>BPM</small></div>
     <canvas id="ecg" aria-hidden="true"></canvas>
+    <button id="snd" class="ibtn" type="button" aria-pressed="false" aria-label="Звук сердцебиения" title="Звук сердцебиения">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><g class="waves"><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.6 7.6 0 0 1 0 11"/></g><g class="mute"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g></svg>
+    </button>
     <button id="toggle" type="button" aria-pressed="false">
       <svg id="icoPause" viewBox="0 0 16 16"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg>
       <svg id="icoPlay" viewBox="0 0 16 16" style="display:none"><path d="M4 2.2v11.6c0 .7.8 1.1 1.4.7l9-5.8c.5-.3.5-1.1 0-1.4l-9-5.8C4.8 1.1 4 1.5 4 2.2z"/></svg>
       <span id="toggleTxt">Пауза</span>
     </button>
+  </div>
+  <div class="modes" role="tablist">
+    <button class="chip on" data-mode="view" type="button"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Обзор</button>
+    <button class="chip" data-mode="anat" type="button"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.2"/><circle cx="17" cy="16" r="2.2"/><path d="M8 8.2l7 6.6M8.5 7H20M3.5 16H15"/></svg>Анатомия</button>
+    <button class="chip" data-mode="quiz" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9v.4"/><path d="M12 17.2h.01"/></svg>Тест</button>
+    <button class="chip" id="cutBtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>Разрез</button>
   </div>
   <label class="ctl"><div class="top"><span>Скорость пульса (BPM)</span><span class="val" id="bpmVal">60</span></div>
     <input type="range" id="bpm" min="30" max="160" step="1" value="60"></label>
@@ -146,7 +358,6 @@
 
 <div id="loader"><div class="ld"><div class="ring"><div class="core"></div></div><p id="ldTxt">Формирую анатомию</p><div class="bar"><i id="ldBar"></i></div></div></div>
 <div id="err"></div>
-
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -157,7 +368,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 /* ==========================================================================
-   1. Procedural anatomy generator (SDF → mesh → vessel network → droplets)
+   1. Procedural anatomy generator (SDF → mesh → vessels → cross-section)
    ========================================================================== */
 // ============================================================================
 //  Procedural anatomical heart generator (pure JS, no three.js dependency)
@@ -231,6 +442,7 @@ async function buildHeart(opts = {}) {
   const ATTR_N = 7;
   const MUSCLE = (c) => ({ c, ga: 0, gv: 0, dir: 0 });
 
+  let CUR_PART = 0;
   function frameFromAxis(axis) {
     const y = norm(axis);
     let ref = Math.abs(y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
@@ -243,17 +455,17 @@ async function buildHeart(opts = {}) {
     let [ex, ey, ez] = frameFromAxis(axis);
     if (roll) { const cs = Math.cos(roll), sn = Math.sin(roll); const nx = add(mul(ex, cs), mul(ez, sn)); const nz = add(mul(ez, cs), mul(ex, -sn)); ex = nx; ez = nz; }
     const R = Math.max(r[0], r[1], r[2]);
-    prims.push({ t: 0, c, r, ex, ey, ez, group, m, k, op: 0, bb: [c[0] - R, c[1] - R, c[2] - R, c[0] + R, c[1] + R, c[2] + R] });
+    prims.push({ t: 0, part: CUR_PART, c, r, ex, ey, ez, group, m, k, op: 0, bb: [c[0] - R, c[1] - R, c[2] - R, c[0] + R, c[1] + R, c[2] + R] });
   }
   function roundCone(a, b, r1, r2, group, m, k, s0 = 0) {
     const bb = [Math.min(a[0] - r1, b[0] - r2), Math.min(a[1] - r1, b[1] - r2), Math.min(a[2] - r1, b[2] - r2),
                 Math.max(a[0] + r1, b[0] + r2), Math.max(a[1] + r1, b[1] + r2), Math.max(a[2] + r1, b[2] + r2)];
-    prims.push({ t: 1, a, b, r1, r2, group, m, k, op: 0, bb, s0, sl: len(sub(b, a)) });
+    prims.push({ t: 1, part: CUR_PART, a, b, r1, r2, group, m, k, op: 0, bb, s0, sl: len(sub(b, a)) });
   }
   function cylinder(a, b, r, group, m, k, op = 0, s0 = 0) {
     const bb = [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.min(a[2], b[2]) - r,
                 Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, Math.max(a[2], b[2]) + r];
-    prims.push({ t: 2, a, b, r, group, m, k, op, bb, s0, sl: len(sub(b, a)) });
+    prims.push({ t: 2, part: CUR_PART, a, b, r, group, m, k, op, bb, s0, sl: len(sub(b, a)) });
   }
   // vessel chain: pts = [[x,y,z,r],...]
   function vessel(pts, m, opt = {}) {
@@ -283,20 +495,26 @@ async function buildHeart(opts = {}) {
   const AXIS_U = norm(sub(APEX, AXIS_C));
 
   // Ventricles --------------------------------------------------------
+  CUR_PART = 1;
   ellipsoid([0.27, -0.26, -0.06], [0.50, 0.70, 0.48], AXIS_U, 'LV', MUSCLE(COL.lv), 0.0);
   roundCone([0.30, -0.35, 0.0], [0.56, -0.92, 0.14], 0.42, 0.11, 'LV', MUSCLE(COL.lv), 0.22);
+  CUR_PART = 2;
   ellipsoid([-0.10, -0.12, 0.20], [0.46, 0.58, 0.36], norm([0.36, -0.9, 0.18]), 'RV', MUSCLE(COL.rv), 0.20, 0.35);
   ellipsoid([0.10, -0.42, 0.28], [0.30, 0.42, 0.22], norm([0.5, -0.85, 0.1]), 'RV', MUSCLE(COL.rv), 0.16);
   // RV outflow tract (conus) rising to the pulmonary valve
   roundCone([-0.02, 0.02, 0.30], [0.12, 0.44, 0.30], 0.29, 0.175, 'RV', MUSCLE(COL.rvot), 0.16);
 
   // Atria ---------------------------------------------------------------
+  CUR_PART = 3;
   ellipsoid([-0.56, 0.30, 0.00], [0.33, 0.40, 0.33], [0.15, 1, 0.1], 'RA', MUSCLE(COL.atr), 0.16);
+  CUR_PART = 4;
   ellipsoid([0.10, 0.40, -0.44], [0.42, 0.27, 0.29], [0, 1, 0.2], 'LA', MUSCLE(COL.atr), 0.18);
   // right auricle (appendage), ear-like lobe toward aortic root
+  CUR_PART = 5;
   ellipsoid([-0.36, 0.53, 0.26], [0.13, 0.22, 0.11], norm([0.9, 0.25, 0.35]), 'RA', MUSCLE(COL.aur), 0.08, 0.5);
   ellipsoid([-0.22, 0.58, 0.32], [0.08, 0.12, 0.07], norm([0.8, 0.1, 0.5]), 'RA', MUSCLE(COL.aur), 0.06);
   // left auricle peeking out next to the pulmonary trunk
+  CUR_PART = 6;
   ellipsoid([0.44, 0.44, 0.08], [0.12, 0.21, 0.10], norm([0.3, 0.1, 1.0]), 'LA', MUSCLE(COL.aur), 0.08, 0.6);
   ellipsoid([0.50, 0.38, 0.22], [0.08, 0.10, 0.07], norm([0.6, -0.3, 0.8]), 'LA', MUSCLE(COL.aur), 0.06);
 
@@ -306,32 +524,42 @@ async function buildHeart(opts = {}) {
   const PA  = { c: COL.blue,  ga: 0, gv: 1, dir: 1 };
   const VC  = { c: COL.blue,  ga: 0, gv: 1, dir: -1 };
 
+  CUR_PART = 7;
   const sArch = vessel([
     [-0.02, 0.22, 0.02, 0.18], [-0.09, 0.58, 0.11, 0.195], [-0.12, 0.96, 0.07, 0.19],
     [-0.05, 1.24, -0.08, 0.182], [0.13, 1.37, -0.27, 0.172], [0.32, 1.31, -0.48, 0.164],
     [0.44, 1.08, -0.64, 0.156], [0.47, 0.80, -0.72, 0.15], [0.48, 0.52, -0.76, 0.148]
   ], ART, { kJoin: 0.10, cut: true, s0: 0 });
   // arch branches
+  CUR_PART = 8;
   vessel([[-0.03, 1.26, -0.10, 0.09], [-0.12, 1.55, -0.08, 0.085], [-0.20, 1.72, -0.06, 0.08], [-0.37, 1.86, -0.08, 0.06], [-0.56, 1.92, -0.10, 0.056]], ART, { kJoin: 0.05, cut: true, s0: 1.35 });
   vessel([[-0.20, 1.70, -0.06, 0.06], [-0.22, 1.92, -0.04, 0.056], [-0.22, 2.08, -0.03, 0.054]], ART, { kJoin: 0.035, cut: true, s0: 1.75 });
+  CUR_PART = 9;
   vessel([[0.12, 1.36, -0.26, 0.066], [0.13, 1.70, -0.25, 0.062], [0.11, 2.00, -0.23, 0.058]], ART, { kJoin: 0.05, cut: true, s0: 1.5 });
+  CUR_PART = 10;
   vessel([[0.29, 1.32, -0.44, 0.072], [0.37, 1.62, -0.49, 0.068], [0.52, 1.84, -0.51, 0.062]], ART, { kJoin: 0.05, cut: true, s0: 1.65 });
 
   // pulmonary trunk + arteries (deoxygenated -> blue)
+  CUR_PART = 11;
   vessel([[0.10, 0.38, 0.30, 0.17], [0.19, 0.70, 0.22, 0.175], [0.22, 0.90, 0.03, 0.168], [0.20, 0.96, -0.12, 0.155]], PA, { kJoin: 0.08, s0: 0 });
+  CUR_PART = 12;
   vessel([[0.22, 0.95, -0.12, 0.13], [0.42, 0.95, -0.2, 0.12], [0.63, 0.93, -0.27, 0.11], [0.84, 0.91, -0.32, 0.10]], PA, { kJoin: 0.05, cut: true, s0: 0.9 });
   vessel([[0.18, 0.95, -0.14, 0.13], [-0.02, 0.92, -0.32, 0.12], [-0.30, 0.88, -0.40, 0.112], [-0.56, 0.86, -0.42, 0.104], [-0.78, 0.85, -0.42, 0.098]], PA, { kJoin: 0.05, cut: true, s0: 0.9 });
   // venae cavae
+  CUR_PART = 13;
   vessel([[-0.56, 0.52, 0.00, 0.13], [-0.53, 0.90, 0.00, 0.13], [-0.51, 1.30, -0.01, 0.126]], VC, { kJoin: 0.09, cut: true, s0: 0 });
+  CUR_PART = 14;
   vessel([[-0.50, 0.14, -0.20, 0.14], [-0.52, -0.04, -0.42, 0.14], [-0.53, -0.18, -0.60, 0.136]], VC, { kJoin: 0.09, cut: true, s0: 0 });
   // pulmonary veins (oxygenated -> red) into the left atrium
+  CUR_PART = 15;
   vessel([[0.36, 0.50, -0.52, 0.08], [0.62, 0.57, -0.58, 0.076], [0.84, 0.60, -0.58, 0.072]], PVN, { kJoin: 0.07, cut: true });
   vessel([[0.36, 0.30, -0.52, 0.078], [0.62, 0.25, -0.60, 0.074], [0.82, 0.21, -0.62, 0.07]], PVN, { kJoin: 0.07, cut: true });
   vessel([[-0.12, 0.50, -0.56, 0.08], [-0.40, 0.57, -0.62, 0.076], [-0.64, 0.60, -0.62, 0.072]], PVN, { kJoin: 0.07, cut: true });
   vessel([[-0.12, 0.30, -0.56, 0.078], [-0.38, 0.25, -0.64, 0.074], [-0.62, 0.21, -0.66, 0.07]], PVN, { kJoin: 0.07, cut: true });
 
+  CUR_PART = 0;
   // ------------------------------------------------------------ distances
-  let _t = 0;
+  let _t = 0, _part = 0;
   function primDist(p, x, y, z) {
     if (p.t === 0) {
       const dx = x - p.c[0], dy = y - p.c[1], dz = z - p.c[2];
@@ -378,11 +606,12 @@ async function buildHeart(opts = {}) {
     for (let i = 0; i < 3; i++) { gmin[i] = Math.min(gmin[i], p.bb[i]); gmax[i] = Math.max(gmax[i], p.bb[i + 3]); }
   }
   gmin = gmin.map((v) => v - 0.08); gmax = gmax.map((v) => v + 0.08);
-  for (const p of prims) {
+  function finalizePrim(p) {
     const m = (p.k || 0) + 0.06;
     p.eb = [p.bb[0] - m, p.bb[1] - m, p.bb[2] - m, p.bb[3] + m, p.bb[4] + m, p.bb[5] + m];
     p.attr = [p.m.c[0], p.m.c[1], p.m.c[2], p.m.ga, p.m.gv, 0, p.m.dir];
   }
+  for (const p of prims) finalizePrim(p);
 
   const BS = 0.12;
   const bdim = [0, 1, 2].map((i) => Math.ceil((gmax[i] - gmin[i]) / BS) + 1);
@@ -406,7 +635,7 @@ async function buildHeart(opts = {}) {
   function sdf(x, y, z, attr) {
     const list = bucketOf(x, y, z);
     let f = FAR;
-    if (attr) { attr.fill(0); }
+    if (attr) { attr.fill(0); _part = 0; }
     for (let n = 0; n < list.length; n++) {
       const p = prims[list[n]];
       if (x < p.eb[0] || y < p.eb[1] || z < p.eb[2] || x > p.eb[3] || y > p.eb[4] || z > p.eb[5]) continue;
@@ -417,6 +646,7 @@ async function buildHeart(opts = {}) {
         if (k > 0) { h = clamp(0.5 + 0.5 * (d - f) / k, 0, 1); f = d + (f - d) * h - k * h * (1 - h); }
         else { h = f < d ? 1 : 0; f = Math.min(f, d); }
         if (attr) {
+          if (h < 0.5) _part = p.part;
           const pa = p.attr; const s = p.t ? p.s0 + _t * p.sl : 0;
           for (let i = 0; i < ATTR_N; i++) { const nv = i === 5 ? s : pa[i]; attr[i] = nv + (attr[i] - nv) * h; }
         }
@@ -480,52 +710,72 @@ async function buildHeart(opts = {}) {
   await tick(0.35, 'Сшиваю поверхность миокарда');
 
   // ------------------------------------------------------------ surface nets
-  const cellVert = new Int32Array(nx * ny * nz).fill(-1);
-  const P = [];
-  const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  const corner = new Float32Array(8);
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let inside = 0;
-    for (let c = 0; c < 8; c++) {
-      const v = F[(i + (c & 1)) + nx * ((j + ((c >> 1) & 1)) + ny * (k + ((c >> 2) & 1)))];
-      corner[c] = v; if (v < 0) inside++;
+  function surfaceNets(F) {
+    const cellVert = new Int32Array(nx * ny * nz).fill(-1);
+    const P = [];
+    const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const corner = new Float32Array(8);
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let inside = 0;
+      for (let c = 0; c < 8; c++) {
+        const v = F[(i + (c & 1)) + nx * ((j + ((c >> 1) & 1)) + ny * (k + ((c >> 2) & 1)))];
+        corner[c] = v; if (v < 0) inside++;
+      }
+      if (inside === 0 || inside === 8) continue;
+      let sx = 0, sy = 0, sz = 0, cnt = 0;
+      for (const [a, b] of EDGES) {
+        const fa = corner[a], fb = corner[b];
+        if ((fa < 0) === (fb < 0)) continue;
+        const t = fa / (fa - fb);
+        sx += (a & 1) + (((b & 1) - (a & 1)) * t);
+        sy += ((a >> 1) & 1) + ((((b >> 1) & 1) - ((a >> 1) & 1)) * t);
+        sz += ((a >> 2) & 1) + ((((b >> 2) & 1) - ((a >> 2) & 1)) * t);
+        cnt++;
+      }
+      cellVert[i + nx * (j + ny * k)] = P.length / 3;
+      P.push(gmin[0] + (i + sx / cnt) * CELL, gmin[1] + (j + sy / cnt) * CELL, gmin[2] + (k + sz / cnt) * CELL);
     }
-    if (inside === 0 || inside === 8) continue;
-    let sx = 0, sy = 0, sz = 0, cnt = 0;
-    for (const [a, b] of EDGES) {
-      const fa = corner[a], fb = corner[b];
-      if ((fa < 0) === (fb < 0)) continue;
-      const t = fa / (fa - fb);
-      sx += (a & 1) + (((b & 1) - (a & 1)) * t);
-      sy += ((a >> 1) & 1) + ((((b >> 1) & 1) - ((a >> 1) & 1)) * t);
-      sz += ((a >> 2) & 1) + ((((b >> 2) & 1) - ((a >> 2) & 1)) * t);
-      cnt++;
+    const IDX = [];
+    const CV = (i, j, k) => cellVert[i + nx * (j + ny * k)];
+    function quad(a, b, c, d, flip) {
+      if (a < 0 || b < 0 || c < 0 || d < 0) return;
+      if (!flip) IDX.push(a, b, c, a, c, d); else IDX.push(a, c, b, a, d, c);
     }
-    cellVert[i + nx * (j + ny * k)] = P.length / 3;
-    P.push(gmin[0] + (i + sx / cnt) * CELL, gmin[1] + (j + sy / cnt) * CELL, gmin[2] + (k + sz / cnt) * CELL);
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const f0 = F[i + nx * (j + ny * k)];
+      const in0 = f0 < 0;
+      if (i < nx - 1) { const f1 = F[i + 1 + nx * (j + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i, j - 1, k - 1), CV(i, j, k - 1), CV(i, j, k), CV(i, j - 1, k), !in0); }
+      if (j < ny - 1) { const f1 = F[i + nx * (j + 1 + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j, k - 1), CV(i - 1, j, k), CV(i, j, k), CV(i, j, k - 1), !in0); }
+      if (k < nz - 1) { const f1 = F[i + nx * (j + ny * (k + 1))]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j - 1, k), CV(i, j - 1, k), CV(i, j, k), CV(i - 1, j, k), !in0); }
+    }
+    return { P, IDX };
   }
-  const IDX = [];
-  const CV = (i, j, k) => cellVert[i + nx * (j + ny * k)];
-  function quad(a, b, c, d, flip) {
-    if (a < 0 || b < 0 || c < 0 || d < 0) return;
-    if (!flip) IDX.push(a, b, c, a, c, d); else IDX.push(a, c, b, a, d, c);
+  // smooth vertex normals from faces (fallback: field gradient)
+  function faceNormals(pos, idx, NV, gradFn) {
+    const nrm = new Float32Array(NV * 3); const g = [0, 0, 0];
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const e1x = pos[b] - pos[a], e1y = pos[b + 1] - pos[a + 1], e1z = pos[b + 2] - pos[a + 2];
+      const e2x = pos[c] - pos[a], e2y = pos[c + 1] - pos[a + 1], e2z = pos[c + 2] - pos[a + 2];
+      const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+      nrm[a] += cx; nrm[a + 1] += cy; nrm[a + 2] += cz; nrm[b] += cx; nrm[b + 1] += cy; nrm[b + 2] += cz; nrm[c] += cx; nrm[c + 1] += cy; nrm[c + 2] += cz;
+    }
+    for (let v = 0; v < NV; v++) {
+      const l = Math.hypot(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);
+      if (l < 1e-12) { gradFn(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], g); nrm[v * 3] = g[0]; nrm[v * 3 + 1] = g[1]; nrm[v * 3 + 2] = g[2]; }
+      else { nrm[v * 3] /= l; nrm[v * 3 + 1] /= l; nrm[v * 3 + 2] /= l; }
+    }
+    return nrm;
   }
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const f0 = F[i + nx * (j + ny * k)];
-    const in0 = f0 < 0;
-    // x-edge
-    if (i < nx - 1) { const f1 = F[i + 1 + nx * (j + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i, j - 1, k - 1), CV(i, j, k - 1), CV(i, j, k), CV(i, j - 1, k), !in0); }
-    if (j < ny - 1) { const f1 = F[i + nx * (j + 1 + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j, k - 1), CV(i - 1, j, k), CV(i, j, k), CV(i, j, k - 1), !in0); }
-    if (k < nz - 1) { const f1 = F[i + nx * (j + ny * (k + 1))]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j - 1, k), CV(i, j - 1, k), CV(i, j, k), CV(i - 1, j, k), !in0); }
-  }
+  const { P, IDX } = surfaceNets(F);
   log(`surface nets: ${P.length / 3} verts, ${IDX.length / 3} tris @ ${(performance.now() - T0).toFixed(0)} ms`);
   await tick(0.55, 'Моделирую рельеф ткани');
 
   // ------------------------------------------------------------ refine + attributes
   const NV = P.length / 3;
   const pos = new Float32Array(P);
-  const nrm = new Float32Array(NV * 3);
   const col = new Float32Array(NV * 3);
+  const partArr = new Float32Array(NV);
   const glow = new Float32Array(NV * 4);
   const g = [0, 0, 0];
   const attr = new Float64Array(ATTR_N);
@@ -539,6 +789,7 @@ async function buildHeart(opts = {}) {
       x -= g[0] * step; y -= g[1] * step; z -= g[2] * step;
     }
     sdf(x, y, z, attr);
+    partArr[v] = _part;
     grad(x, y, z, g);
     // ambient occlusion from the field
     let occ = 0, w = 1;
@@ -557,20 +808,8 @@ async function buildHeart(opts = {}) {
     col[v * 3] = attr[0] * ao * cv; col[v * 3 + 1] = attr[1] * ao * cv; col[v * 3 + 2] = attr[2] * ao * cv;
     glow[v * 4] = attr[3] * (1 - isLumen); glow[v * 4 + 1] = attr[4] * (1 - isLumen); glow[v * 4 + 2] = attr[5]; glow[v * 4 + 3] = attr[6];
   }
-  // smooth vertex normals from faces
   const idx = (NV > 65535 ? Uint32Array : Uint16Array).from(IDX);
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
-    const e1x = pos[b] - pos[a], e1y = pos[b + 1] - pos[a + 1], e1z = pos[b + 2] - pos[a + 2];
-    const e2x = pos[c] - pos[a], e2y = pos[c + 1] - pos[a + 1], e2z = pos[c + 2] - pos[a + 2];
-    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
-    for (const o of [a, b, c]) { nrm[o] += cx; nrm[o + 1] += cy; nrm[o + 2] += cz; }
-  }
-  for (let v = 0; v < NV; v++) {
-    const l = Math.hypot(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);
-    if (l < 1e-12) { grad(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], g); nrm[v * 3] = g[0]; nrm[v * 3 + 1] = g[1]; nrm[v * 3 + 2] = g[2]; }
-    else { nrm[v * 3] /= l; nrm[v * 3 + 1] /= l; nrm[v * 3 + 2] /= l; }
-  }
+  const nrm = faceNormals(pos, idx, NV, grad);
   log(`body attributes @ ${(performance.now() - T0).toFixed(0)} ms`);
   await tick(0.75, 'Прокладываю коронарные сосуды');
 
@@ -675,7 +914,7 @@ async function buildHeart(opts = {}) {
 
   function addVessel(path, r0, r1, kind, s0 = 0, opt = {}) {
     if (path.length < 4) return null;
-    const v = { path, r0, r1, kind, s0, len: pathLen(path), tipTaper: opt.tipTaper ?? 0.35 };
+    const v = { path, r0, r1, kind, s0, len: pathLen(path), tipTaper: opt.tipTaper ?? 0.35, part: opt.part ?? (kind === 0 ? 30 : 29) };
     vessels.push(v); return v;
   }
   function pointAt(v, frac) {
@@ -699,7 +938,7 @@ async function buildHeart(opts = {}) {
       const L = rr(opt.lenMin, opt.lenMax);
       const path = walk(at.q.p, d0, L, { bias: opt.bias, biasK: opt.biasK ?? 0.05, meander: opt.meander ?? 1.8, avoid: opt.avoid });
       const r0 = Math.max(at.r * rr(0.6, 0.78), opt.rMin ?? 0.0075);
-      const v = addVessel(path, r0, Math.max(r0 * 0.35, 0.004), parent.kind, at.s, {});
+      const v = addVessel(path, r0, Math.max(r0 * 0.35, 0.004), parent.kind, at.s, { part: parent.part });
       if (v) {
         res.push(v);
         if (opt.depth > 1) sprout(v, opt.sub ?? 2, { ...opt, depth: opt.depth - 1, from: 0.25, to: 0.85, lenMin: opt.lenMin * 0.55, lenMax: opt.lenMax * 0.55, angMin: 0.45, angMax: 1.0, side: null });
@@ -732,12 +971,12 @@ async function buildHeart(opts = {}) {
   // Left coronary: left aortic sinus -> behind pulmonary trunk -> bifurcation
   const lmStart = project([0.12, 0.34, 0.10], 6).p;
   const lmPath = walkTo([lmStart, [0.30, 0.30, 0.25], ivAnt[0].p]);
-  const LM = addVessel(smoothPath(lmPath), 0.038, 0.037, 0, 0, { tipTaper: 0 });
-  const LAD = addVessel(smoothPath(ivAnt.slice(), 4), 0.036, 0.015, 0, LM.len);
-  const LCX = addVessel(smoothPath(walkTo([ivAnt[0].p, avLeft[0].p]).concat(avLeft.slice(1)), 6), 0.032, 0.013, 0, LM.len);
+  const LM = addVessel(smoothPath(lmPath), 0.038, 0.037, 0, 0, { tipTaper: 0, part: 20 });
+  const LAD = addVessel(smoothPath(ivAnt.slice(), 4), 0.036, 0.015, 0, LM.len, { part: 21 });
+  const LCX = addVessel(smoothPath(walkTo([ivAnt[0].p, avLeft[0].p]).concat(avLeft.slice(1)), 6), 0.032, 0.013, 0, LM.len, { part: 22 });
   const rcaStart = project([-0.15, 0.32, 0.18], 6).p;
-  const RCA = addVessel(smoothPath(walkTo([rcaStart, avRight[0].p]).concat(avRight.slice(1), walkTo([avRight[avRight.length - 1].p, ivPost[0].p]).slice(1)), 6), 0.035, 0.016, 0, 0, { tipTaper: 0 });
-  const PDA = addVessel(smoothPath(ivPost.slice()), 0.026, 0.010, 0, RCA ? RCA.s0 + RCA.len : 1.5);
+  const RCA = addVessel(smoothPath(walkTo([rcaStart, avRight[0].p]).concat(avRight.slice(1), walkTo([avRight[avRight.length - 1].p, ivPost[0].p]).slice(1)), 6), 0.035, 0.016, 0, 0, { tipTaper: 0, part: 23 });
+  const PDA = addVessel(smoothPath(ivPost.slice()), 0.026, 0.010, 0, RCA ? RCA.s0 + RCA.len : 1.5, { part: 24 });
 
   // arterial branches
   const leftward = (at) => (dot(cross(at.q.n, at.t), [1, 0, 0]) > 0 ? 1 : -1);
@@ -750,13 +989,13 @@ async function buildHeart(opts = {}) {
 
   // --- veins: great cardiac vein (with LAD then along left AV groove -> coronary sinus)
   const GCVa = offset(ivAnt, 0.055);
-  const GCV = addVessel(smoothPath(GCVa.reverse().concat(walkTo([GCVa[GCVa.length - 1].p, avLeft[Math.min(6, avLeft.length - 1)].p]).slice(1)).concat(offset(avLeft.slice(6), -0.05)), 8), 0.014, 0.040, 1, 0, { tipTaper: 0 });
+  const GCV = addVessel(smoothPath(GCVa.reverse().concat(walkTo([GCVa[GCVa.length - 1].p, avLeft[Math.min(6, avLeft.length - 1)].p]).slice(1)).concat(offset(avLeft.slice(6), -0.05)), 8), 0.014, 0.040, 1, 0, { tipTaper: 0, part: 25 });
   // coronary sinus continuing to the right atrium (posterior AV groove)
   const csStart = GCV.path[GCV.path.length - 1].p;
-  const CS = addVessel(smoothPath(walkTo([csStart, [-0.12, 0.10, -0.42], [-0.42, 0.08, -0.26]]), 6), 0.042, 0.05, 1, 0, { tipTaper: 0 });
+  const CS = addVessel(smoothPath(walkTo([csStart, [-0.12, 0.10, -0.42], [-0.42, 0.08, -0.26]]), 6), 0.042, 0.05, 1, 0, { tipTaper: 0, part: 26 });
   GCV.s0 = CS.len;
-  const MCV = addVessel(smoothPath(offset(ivPost, -0.05).reverse()), 0.010, 0.030, 1, 0, { tipTaper: 0 });
-  const SCV = addVessel(smoothPath(offset(avRight, 0.055).reverse()), 0.010, 0.024, 1, 0, { tipTaper: 0 });
+  const MCV = addVessel(smoothPath(offset(ivPost, -0.05).reverse()), 0.010, 0.030, 1, 0, { tipTaper: 0, part: 27 });
+  const SCV = addVessel(smoothPath(offset(avRight, 0.055).reverse()), 0.010, 0.024, 1, 0, { tipTaper: 0, part: 28 });
   // venous tributaries: grow from the parent outward (flow runs back toward parent)
   const veinOpt = { lenMin: 0.4, lenMax: 0.8, bias: towardApex, biasK: 0.05, depth: 3, sub: 2, meander: 2.2, avoid: avoidHigh };
   if (GCV) sprout(GCV, 6, { ...veinOpt, from: 0.05, to: 0.95 });
@@ -766,19 +1005,19 @@ async function buildHeart(opts = {}) {
   for (let i = 0; i < 3; i++) {
     const st = project([-0.25 + i * 0.12 + rr(-0.03, 0.03), -0.45 + rr(-0.1, 0.1), 0.5], 6).p;
     const path = walk(st, [-0.4, 1, 0.1], rr(0.45, 0.7), { bias: () => [-0.6, 1, 0], biasK: 0.05, meander: 2.0, avoid: (p) => p[1] > 0.22 });
-    const v = addVessel(path.reverse(), 0.008, 0.019, 1, 0, { tipTaper: 0 });
+    const v = addVessel(path.reverse(), 0.008, 0.019, 1, 0, { tipTaper: 0, part: 32 });
     if (v) sprout(v, 2, { ...veinOpt, from: 0.0, to: 0.6, depth: 2, lenMin: 0.2, lenMax: 0.35 });
   }
   // atrial branches (SA-nodal artery over the right atrium, small atrial veins)
   {
     const onAtria = (p) => !aboveBase(p) && dot(sub(p, AXIS_C), AXIS_U) > -0.02;
     const sa = walk(project([-0.30, 0.36, 0.30], 6).p, [-0.6, 0.6, -0.4], 0.75, { meander: 1.4, bias: () => [-0.5, 0.3, -1], biasK: 0.03, avoid: (p) => p[1] > 0.72 || onAtria(p) });
-    const SA = addVessel(sa, 0.016, 0.007, 0, 0.2);
+    const SA = addVessel(sa, 0.016, 0.007, 0, 0.2, { part: 31 });
     if (SA) sprout(SA, 3, { from: 0.15, to: 0.9, lenMin: 0.18, lenMax: 0.34, depth: 2, sub: 1, meander: 2.4, rMin: 0.006, avoid: (p) => p[1] > 0.75 || onAtria(p) });
     for (const st of [[0.20, 0.55, -0.68], [-0.05, 0.62, -0.62], [0.30, 0.30, -0.70], [-0.75, 0.40, -0.05], [-0.70, 0.18, 0.18]]) {
       const pr = project(st, 6);
       const path = walk(pr.p, [rr(-1, 1), -0.6, rr(-1, 1)], rr(0.3, 0.5), { meander: 2.4, bias: () => [0, -1, 0], biasK: 0.03, avoid: (p) => p[1] > 0.8 || onAtria(p) });
-      const v = addVessel(path.reverse(), 0.006, 0.014, 1, 0, { tipTaper: 0 });
+      const v = addVessel(path.reverse(), 0.006, 0.014, 1, 0, { tipTaper: 0, part: 29 });
       if (v) sprout(v, 2, { from: 0.0, to: 0.6, lenMin: 0.12, lenMax: 0.24, depth: 1, meander: 2.6, rMin: 0.005, avoid: (p) => p[1] > 0.8 || onAtria(p) });
     }
   }
@@ -800,7 +1039,7 @@ async function buildHeart(opts = {}) {
 
   // ------------------------------------------------------------ tube meshes
   function buildTubes(kind) {
-    const P = [], N = [], G = [], R = [], I = [];
+    const P = [], N = [], G = [], R = [], I = [], PT = [];
     for (const v of vessels) {
       if (v.kind !== kind) continue;
       const path = v.path;
@@ -826,7 +1065,7 @@ async function buildHeart(opts = {}) {
           P.push(c[0] + dn[0] * r, c[1] + dn[1] * r, c[2] + dn[2] * r);
           N.push(dn[0], dn[1], dn[2]);
           G.push(kind === 0 ? 1 : 0, kind === 1 ? 1 : 0, sFlow, kind === 0 ? 1 : -1);
-          R.push(r);
+          R.push(r); PT.push(v.part);
         }
         if (i > 0) {
           const r0i = base + (i - 1) * seg, r1i = base + i * seg;
@@ -843,11 +1082,11 @@ async function buildHeart(opts = {}) {
       const rl = R[R.length - 1];
       const c = add(add(last.p, mul(last.n, rl * 0.55)), mul(Tl, rl * 0.6));
       P.push(c[0], c[1], c[2]); N.push(Tl[0], Tl[1], Tl[2]);
-      G.push(G[G.length - 4], G[G.length - 3], G[G.length - 2], G[G.length - 1]); R.push(rl);
+      G.push(G[G.length - 4], G[G.length - 3], G[G.length - 2], G[G.length - 1]); R.push(rl); PT.push(v.part);
       const lr = base + (n - 1) * seg;
       for (let k = 0; k < seg; k++) I.push(lr + k, lr + ((k + 1) % seg), capIdx);
     }
-    return { position: new Float32Array(P), normal: new Float32Array(N), glow: new Float32Array(G), radius: new Float32Array(R), index: new Uint32Array(I) };
+    return { position: new Float32Array(P), normal: new Float32Array(N), glow: new Float32Array(G), radius: new Float32Array(R), part: new Float32Array(PT), index: new Uint32Array(I) };
   }
   const arteries = buildTubes(0), veins = buildTubes(1);
 
@@ -889,9 +1128,233 @@ async function buildHeart(opts = {}) {
   }
   const droplets = { position: new Float32Array(DP), normal: new Float32Array(DN), index: new Uint32Array(DI) };
 
+
+  // ------------------------------------------------------------ label anchors
+  const anchors = {};
+  const surfAnchor = (guess) => {
+    const pr = project(guess, 8);
+    sdf(pr.p[0], pr.p[1], pr.p[2], attr);
+    const nd = organic(pr.p[0], pr.p[1], pr.p[2]) * (1 - clamp(attr[3] + attr[4], 0, 1));
+    return { p: add(pr.p, mul(pr.n, nd + 0.012)), n: pr.n };
+  };
+  const GUESS = {
+    1: [0.66, -0.52, 0.26], 2: [-0.15, -0.25, 0.62], 3: [-0.80, 0.24, 0.30], 4: [0.10, 0.44, -0.86],
+    5: [-0.24, 0.62, 0.46], 6: [0.60, 0.40, 0.30], 7: [-0.10, 1.02, 0.36], 8: [-0.14, 1.55, 0.06],
+    9: [0.14, 1.85, -0.15], 10: [0.44, 1.66, -0.38], 11: [0.33, 0.70, 0.42], 12: [0.66, 0.96, -0.12],
+    13: [-0.68, 1.06, 0.04], 14: [-0.56, -0.24, -0.78], 15: [0.80, 0.62, -0.48],
+  };
+  for (const k in GUESS) anchors[k] = surfAnchor(GUESS[k]);
+  const vesselAnchor = (v, f) => { if (!v) return null; const a = pointAt(v, f); return { p: add(a.q.p, mul(a.q.n, a.r * 1.3)), n: a.q.n }; };
+  Object.assign(anchors, {
+    20: vesselAnchor(LM, 0.5), 21: vesselAnchor(LAD, 0.42), 22: vesselAnchor(LCX, 0.45), 23: vesselAnchor(RCA, 0.32),
+    24: vesselAnchor(PDA, 0.45), 25: vesselAnchor(GCV, 0.7), 26: vesselAnchor(CS, 0.5), 27: vesselAnchor(MCV, 0.55), 28: vesselAnchor(SCV, 0.5),
+  });
+
+  // ------------------------------------------------------------ cross-section (built on demand)
+  const CUT_P = [0.17, 0.12, -0.26];
+  const CUT_N = norm([0.532, 0.468, 0.705]);
+  const CUT_D = dot(CUT_P, CUT_N);
+  const SEPT = 0.11;
+  const PAP_TIPS = { L: [[0.37, -0.27, -0.01], [0.25, -0.31, -0.15]], R: [[-0.15, -0.22, 0.30], [-0.25, -0.14, 0.20]] };
+  const valves = [
+    { key: 'mitral', part: 40, c: [0.166, 0.176, -0.28], axis: norm([0.09, -0.26, 0.20]), r: 0.118, cusps: 2, type: 'av', rot: 0.4, pap: PAP_TIPS.L },
+    { key: 'tricuspid', part: 41, c: [-0.37, 0.12, 0.114], axis: norm([0.20, -0.18, 0.12]), r: 0.125, cusps: 3, type: 'av', rot: 0.2, pap: PAP_TIPS.R },
+    { key: 'aortic', part: 42, c: [-0.035, 0.30, 0.045], axis: norm([-0.07, 0.36, 0.09]), r: 0.138, cusps: 3, type: 'sl', rot: 0.0 },
+    { key: 'pulmonary', part: 43, c: [0.12, 0.45, 0.29], axis: norm([0.09, 0.32, -0.08]), r: 0.125, cusps: 3, type: 'sl', rot: 0.5 },
+  ];
+  let sectionCache = null;
+  const cavL = [], cavR = [], paps = [];
+  function collect(target, fn) { const n0 = prims.length; fn(); const added = prims.splice(n0); added.forEach(finalizePrim); target.push(...added); }
+  const CAVL_C = [0.085, 0.003, 0.006], CAVR_C = [0.026, 0.006, 0.05];
+  const CAVM = (c) => ({ c, ga: 0, gv: 0, dir: 0 });
+  function lumenC(pts, scale, c, ext = 0.06) {
+    const q = pts.map((p) => [p[0], p[1], p[2], p[3] * scale]);
+    const n = q.length, e = q[n - 1], d = norm(sub(e.slice(0, 3), q[n - 2].slice(0, 3)));
+    q.push([e[0] + d[0] * ext, e[1] + d[1] * ext, e[2] + d[2] * ext, e[3]]);
+    vessel(q, CAVM(c), { kJoin: 0.05, group: 'C' });
+  }
+  function cavEval(x, y, z, out) {
+    let fl = FAR, fr = FAR, pl = 0, pr = 0;
+    for (let n = 0; n < cavL.length; n++) {
+      const p = cavL[n]; if (x < p.eb[0] || y < p.eb[1] || z < p.eb[2] || x > p.eb[3] || y > p.eb[4] || z > p.eb[5]) continue;
+      const d = primDist(p, x, y, z), k = p.k; let h;
+      if (k > 0) { h = clamp(0.5 + 0.5 * (d - fl) / k, 0, 1); fl = d + (fl - d) * h - k * h * (1 - h); } else { h = fl < d ? 1 : 0; fl = Math.min(fl, d); }
+      if (h < 0.5) pl = p.part;
+    }
+    for (let n = 0; n < cavR.length; n++) {
+      const p = cavR[n]; if (x < p.eb[0] || y < p.eb[1] || z < p.eb[2] || x > p.eb[3] || y > p.eb[4] || z > p.eb[5]) continue;
+      const d = primDist(p, x, y, z), k = p.k; let h;
+      if (k > 0) { h = clamp(0.5 + 0.5 * (d - fr) / k, 0, 1); fr = d + (fr - d) * h - k * h * (1 - h); } else { h = fr < d ? 1 : 0; fr = Math.min(fr, d); }
+      if (h < 0.5) pr = p.part;
+    }
+    const frRaw = fr;
+    fr = Math.max(fr, SEPT - fl);
+    let c = Math.min(fl, fr), part = fl < fr ? pl : pr, left = fl < fr ? 1 : 0;
+    for (let n = 0; n < paps.length; n++) {
+      const p = paps[n]; if (x < p.eb[0] || y < p.eb[1] || z < p.eb[2] || x > p.eb[3] || y > p.eb[4] || z > p.eb[5]) continue;
+      const d = primDist(p, x, y, z), k = 0.035;
+      const h = clamp(0.5 + 0.5 * (d + c) / k, 0, 1);
+      c = -d + (c + d) * h + k * h * (1 - h);
+      if (h < 0.5) part = 45;
+    }
+    if (out) { out[0] = c; out[1] = part; out[2] = left; out[3] = fl; out[4] = frRaw; }
+    return c;
+  }
+
+  async function buildSection(tickS = async () => {}) {
+    if (sectionCache) return sectionCache;
+    const t0 = performance.now();
+    collect(cavL, () => {
+      CUR_PART = 1;
+      ellipsoid([0.29, -0.24, -0.07], [0.31, 0.50, 0.29], AXIS_U, 'C', CAVM(CAVL_C), 0.0);
+      roundCone([0.33, -0.36, -0.02], [0.50, -0.80, 0.10], 0.24, 0.05, 'C', CAVM(CAVL_C), 0.08);
+      roundCone([0.18, -0.02, -0.05], [-0.02, 0.24, 0.03], 0.16, 0.135, 'C', CAVM(CAVL_C), 0.06);
+      CUR_PART = 4;
+      ellipsoid([0.10, 0.40, -0.44], [0.35, 0.205, 0.225], [0, 1, 0.2], 'C', CAVM(CAVL_C), 0.06);
+      roundCone([0.13, 0.28, -0.36], [0.22, 0.02, -0.16], 0.12, 0.15, 'C', CAVM(CAVL_C), 0.06);
+      CUR_PART = 6;
+      ellipsoid([0.44, 0.44, 0.08], [0.07, 0.155, 0.055], norm([0.3, 0.1, 1.0]), 'C', CAVM(CAVL_C), 0.04, 0.6);
+      CUR_PART = 7;
+      lumenC([[-0.02, 0.22, 0.02, 0.18], [-0.09, 0.58, 0.11, 0.195], [-0.12, 0.96, 0.07, 0.19], [-0.05, 1.24, -0.08, 0.182], [0.13, 1.37, -0.27, 0.172], [0.32, 1.31, -0.48, 0.164], [0.44, 1.08, -0.64, 0.156], [0.47, 0.80, -0.72, 0.15], [0.48, 0.52, -0.76, 0.148]], 0.8, CAVL_C);
+      CUR_PART = 8;
+      lumenC([[-0.03, 1.26, -0.10, 0.09], [-0.12, 1.55, -0.08, 0.085], [-0.20, 1.72, -0.06, 0.08], [-0.37, 1.86, -0.08, 0.06], [-0.56, 1.92, -0.10, 0.056]], 0.62, CAVL_C);
+      lumenC([[-0.20, 1.70, -0.06, 0.06], [-0.22, 1.92, -0.04, 0.056], [-0.22, 2.08, -0.03, 0.054]], 0.6, CAVL_C);
+      CUR_PART = 9;
+      lumenC([[0.12, 1.36, -0.26, 0.066], [0.13, 1.70, -0.25, 0.062], [0.11, 2.00, -0.23, 0.058]], 0.6, CAVL_C);
+      CUR_PART = 10;
+      lumenC([[0.29, 1.32, -0.44, 0.072], [0.37, 1.62, -0.49, 0.068], [0.52, 1.84, -0.51, 0.062]], 0.6, CAVL_C);
+      CUR_PART = 15;
+      lumenC([[0.30, 0.48, -0.50, 0.08], [0.62, 0.57, -0.58, 0.076], [0.84, 0.60, -0.58, 0.072]], 0.62, CAVL_C);
+      lumenC([[0.30, 0.31, -0.50, 0.078], [0.62, 0.25, -0.60, 0.074], [0.82, 0.21, -0.62, 0.07]], 0.62, CAVL_C);
+      lumenC([[-0.06, 0.48, -0.54, 0.08], [-0.40, 0.57, -0.62, 0.076], [-0.64, 0.60, -0.62, 0.072]], 0.62, CAVL_C);
+      lumenC([[-0.06, 0.31, -0.54, 0.078], [-0.38, 0.25, -0.64, 0.074], [-0.62, 0.21, -0.66, 0.07]], 0.62, CAVL_C);
+    });
+    collect(cavR, () => {
+      CUR_PART = 2;
+      ellipsoid([-0.12, -0.12, 0.24], [0.38, 0.49, 0.26], norm([0.36, -0.9, 0.18]), 'C', CAVM(CAVR_C), 0.0, 0.35);
+      ellipsoid([0.08, -0.42, 0.28], [0.21, 0.33, 0.14], norm([0.5, -0.85, 0.1]), 'C', CAVM(CAVR_C), 0.06);
+      roundCone([-0.02, 0.04, 0.30], [0.11, 0.41, 0.30], 0.19, 0.125, 'C', CAVM(CAVR_C), 0.06);
+      CUR_PART = 3;
+      ellipsoid([-0.56, 0.30, 0.0], [0.27, 0.335, 0.27], [0.15, 1, 0.1], 'C', CAVM(CAVR_C), 0.06);
+      roundCone([-0.46, 0.20, 0.06], [-0.26, 0.02, 0.18], 0.13, 0.15, 'C', CAVM(CAVR_C), 0.06);
+      CUR_PART = 5;
+      ellipsoid([-0.36, 0.53, 0.26], [0.08, 0.16, 0.06], norm([0.9, 0.25, 0.35]), 'C', CAVM(CAVR_C), 0.04, 0.5);
+      CUR_PART = 11;
+      lumenC([[0.10, 0.38, 0.30, 0.17], [0.19, 0.70, 0.22, 0.175], [0.22, 0.90, 0.03, 0.168], [0.20, 0.96, -0.12, 0.155]], 0.8, CAVR_C, 0.0);
+      CUR_PART = 12;
+      lumenC([[0.22, 0.95, -0.12, 0.13], [0.42, 0.95, -0.2, 0.12], [0.63, 0.93, -0.27, 0.11], [0.84, 0.91, -0.32, 0.10]], 0.72, CAVR_C);
+      lumenC([[0.18, 0.95, -0.14, 0.13], [-0.02, 0.92, -0.32, 0.12], [-0.30, 0.88, -0.40, 0.112], [-0.56, 0.86, -0.42, 0.104], [-0.78, 0.85, -0.42, 0.098]], 0.72, CAVR_C);
+      CUR_PART = 13;
+      lumenC([[-0.56, 0.40, 0.00, 0.13], [-0.53, 0.90, 0.00, 0.13], [-0.51, 1.30, -0.01, 0.126]], 0.78, CAVR_C);
+      CUR_PART = 14;
+      lumenC([[-0.52, 0.22, -0.12, 0.14], [-0.52, -0.04, -0.42, 0.14], [-0.53, -0.18, -0.60, 0.136]], 0.78, CAVR_C);
+    });
+    collect(paps, () => {
+      CUR_PART = 45;
+      roundCone([0.53, -0.47, 0.05], PAP_TIPS.L[0], 0.075, 0.035, 'P', CAVM(CAVL_C), 0.03);
+      roundCone([0.31, -0.60, -0.29], PAP_TIPS.L[1], 0.075, 0.035, 'P', CAVM(CAVL_C), 0.03);
+      roundCone([-0.07, -0.52, 0.44], PAP_TIPS.R[0], 0.06, 0.03, 'P', CAVM(CAVR_C), 0.03);
+      roundCone([-0.33, -0.38, 0.17], PAP_TIPS.R[1], 0.05, 0.025, 'P', CAVM(CAVR_C), 0.03);
+    });
+    CUR_PART = 0;
+    await tickS(0.25);
+
+    // combined field: wall material = outside cavities, cut by the plane
+    const out = [0, 0, 0, 0, 0];
+    const S = F; // the outer field is no longer needed, reuse its memory
+    for (let k = 0; k < nz; k++) {
+      const z = gmin[2] + k * CELL;
+      for (let j = 0; j < ny; j++) {
+        const y = gmin[1] + j * CELL;
+        let idx = nx * (j + ny * k);
+        for (let i = 0; i < nx; i++, idx++) {
+          const f = S[idx];
+          if (f > 0.1) continue;
+          const x = gmin[0] + i * CELL;
+          const c = cavEval(x, y, z, null);
+          const pl = x * CUT_N[0] + y * CUT_N[1] + z * CUT_N[2] - CUT_D;
+          S[idx] = Math.max(f, -c, pl);
+        }
+      }
+    }
+    await tickS(0.5);
+    const net = surfaceNets(S);
+    await tickS(0.65);
+    const secF = (x, y, z) => Math.max(sdf(x, y, z), -cavEval(x, y, z, null), x * CUT_N[0] + y * CUT_N[1] + z * CUT_N[2] - CUT_D);
+    const secGrad = (x, y, z, o, e = 0.0035) => {
+      const gx = secF(x + e, y, z) - secF(x - e, y, z), gy = secF(x, y + e, z) - secF(x, y - e, z), gz = secF(x, y, z + e) - secF(x, y, z - e);
+      const l = Math.hypot(gx, gy, gz) || 1; o[0] = gx / l; o[1] = gy / l; o[2] = gz / l; return l / (2 * e);
+    };
+    const NVs = net.P.length / 3;
+    const sp = new Float32Array(net.P), sc = new Float32Array(NVs * 3), sg = new Float32Array(NVs * 4), spart = new Float32Array(NVs), skind = new Float32Array(NVs);
+    const gg = [0, 0, 0];
+    const MYO = [0.40, 0.022, 0.03];
+    for (let v = 0; v < NVs; v++) {
+      let x = sp[v * 3], y = sp[v * 3 + 1], z = sp[v * 3 + 2];
+      for (let it = 0; it < 2; it++) {
+        const d = secF(x, y, z); const gl = secGrad(x, y, z, gg);
+        const st = d / Math.max(gl, 0.3); if (Math.abs(st) > CELL * 1.5) break;
+        x -= gg[0] * st; y -= gg[1] * st; z -= gg[2] * st;
+      }
+      const fo = sdf(x, y, z, attr); const partO = _part;
+      const c = cavEval(x, y, z, out); const fc = -c;
+      const fp = x * CUT_N[0] + y * CUT_N[1] + z * CUT_N[2] - CUT_D;
+      secGrad(x, y, z, gg);
+      let occ = 0, w = 1;
+      for (let s2 = 1; s2 <= 5; s2++) { const h = 0.016 + 0.045 * s2; occ += (h - secF(x + gg[0] * h, y + gg[1] * h, z + gg[2] * h)) * w; w *= 0.62; }
+      const ao = clamp(1 - 1.7 * occ, 0.15, 1);
+      const cv = 0.88 + 0.24 * gnoise(x * 6.5 + 3, y * 6.5, z * 6.5);
+      const axial = dot(sub([x, y, z], AXIS_C), AXIS_U);
+      const fl = out[3], fr = out[4];
+      const septal = axial > 0.08 && Math.max(fl, fr) < SEPT + 0.08 && Math.min(fl, fr) < 0.03;
+      let kind = 0, part = partO, cr, cg, cb;
+      if (fp >= fo - 1e-4 && fp >= fc - 1e-4) {
+        kind = 1;
+        const vw = attr[3] + attr[4] > 0.4;
+        const base = vw ? [attr[0] * 1.1, attr[1] * 1.1, attr[2] * 1.1] : MYO;
+        cr = base[0] * cv; cg = base[1] * cv; cb = base[2] * cv;
+        if (!vw && axial > 0.08 && fl > 0 && fr > 0 && fl < SEPT + 0.1 && fr < SEPT + 0.1) part = 44;
+      } else if (fc >= fo) {
+        kind = 2; part = septal ? 44 : out[1];
+        const base = out[2] ? CAVL_C : CAVR_C;
+        cr = base[0] * ao * cv * 1.6; cg = base[1] * ao * cv * 1.6; cb = base[2] * ao * cv * 1.6;
+      } else {
+        const muscle = 1 - clamp(attr[3] + attr[4], 0, 1);
+        const nd = organic(x, y, z) * muscle;
+        x += gg[0] * nd; y += gg[1] * nd; z += gg[2] * nd;
+        const isLumen = attr[0] < 0.09 && attr[3] + attr[4] < 0.5 ? 1 : 0;
+        cr = attr[0] * ao * cv; cg = attr[1] * ao * cv; cb = attr[2] * ao * cv;
+        sg[v * 4] = attr[3] * (1 - isLumen); sg[v * 4 + 1] = attr[4] * (1 - isLumen); sg[v * 4 + 2] = attr[5]; sg[v * 4 + 3] = attr[6];
+      }
+      sp[v * 3] = x; sp[v * 3 + 1] = y; sp[v * 3 + 2] = z;
+      sc[v * 3] = cr; sc[v * 3 + 1] = cg; sc[v * 3 + 2] = cb;
+      spart[v] = part; skind[v] = kind;
+    }
+    const sidx = (NVs > 65535 ? Uint32Array : Uint16Array).from(net.IDX);
+    const sn = faceNormals(sp, sidx, NVs, secGrad);
+    await tickS(0.9);
+    // anchors for the interior parts
+    let best = null, bestScore = 1e9;
+    const LVc = [0.29, -0.24, -0.07], RVc = [-0.12, -0.12, 0.24];
+    for (let t = 0.2; t <= 0.8; t += 0.02) {
+      let p = lerp3(LVc, RVc, t); const sd = dot(p, CUT_N) - CUT_D; p = sub(p, mul(CUT_N, sd + 0.004));
+      cavEval(p[0], p[1], p[2], out);
+      if (out[3] <= 0 || out[4] <= 0) continue;
+      const sc2 = Math.abs(out[3] - out[4]); if (sc2 < bestScore) { bestScore = sc2; best = p; }
+    }
+    const secAnchors = {
+      40: { p: valves[0].c, n: CUT_N }, 41: { p: valves[1].c, n: CUT_N }, 42: { p: add(valves[2].c, mul(valves[2].axis, 0.05)), n: CUT_N }, 43: { p: add(valves[3].c, mul(valves[3].axis, 0.05)), n: CUT_N },
+      44: { p: best || [0.05, -0.2, 0.04], n: CUT_N }, 45: { p: PAP_TIPS.L[0], n: CUT_N },
+    };
+    log(`section: ${NVs} verts in ${(performance.now() - t0).toFixed(0)} ms`);
+    sectionCache = { position: sp, normal: sn, color: sc, glow: sg, part: spart, kind: skind, index: sidx, anchors: secAnchors };
+    return sectionCache;
+  }
+
   log(`done in ${(performance.now() - T0).toFixed(0)} ms`);
   return {
-    body: { position: pos, normal: nrm, color: col, glow, index: idx },
+    body: { position: pos, normal: nrm, color: col, glow, part: partArr, index: idx },
+    anchors, valves, pap: PAP_TIPS, cut: { n: CUT_N, d: CUT_D, p: CUT_P }, buildSection,
     arteries, veins, droplets,
     axis: { C: AXIS_C, U: AXIS_U },
     bounds: { min: gmin, max: gmax },
@@ -943,6 +1406,9 @@ const U = {
   uWaveFront: { value: 9 }, uFlowT: { value: 0 }, uTime: { value: 0 }, uVenPulse: { value: 0 },
   uBright: { value: 1 }, uNMat: { value: new THREE.Matrix3() },
   uRimDir: { value: new THREE.Vector3(0.42, 0.32, -0.85).normalize() },
+  uSel: { value: -10 }, uHiColor: { value: new THREE.Color(1, 0.74, 0.36) }, uHiAmt: { value: 0 }, uDim: { value: 0 },
+  uCutN: { value: new THREE.Vector3(0, 0, 1) }, uCutD: { value: 0 }, uCut: { value: 9 }, uSecOn: { value: 0 }, uScan: { value: 0 },
+  uGhostA: { value: 0 }, uClock: { value: 0 }, uSecFade: { value: 0 },
 };
 
 /* ---------- environment for wet reflections (procedural studio) ---------- */
@@ -1122,10 +1588,64 @@ function buildDetailTexture(N = 512) {
   return t;
 }
 
+
+
 /* ==========================================================================
-   5. Living-tissue material (beat deformation, triplanar wet detail, SSS, flow)
+   5. Anatomy reference
    ========================================================================== */
-let AXIS_GLSL = '';
+const CAT = {
+  chamber: ['Камера сердца', '#ff2d46'], ear: ['Ушко предсердия', '#ff6577'], artery: ['Артерия', '#ff2d46'],
+  partery: ['Артерия · венозная кровь', '#3d63ff'], vein: ['Вена', '#3d63ff'], pvein: ['Вена · артериальная кровь', '#ff2d46'],
+  cor: ['Коронарная артерия', '#ff2d46'], cvein: ['Вена сердца', '#3d63ff'], valve: ['Клапан', '#ffc56b'], inner: ['Внутреннее строение', '#ff8fa0'],
+};
+const P = (name, lat, cat, text) => ({ name, lat, cat, text });
+const PARTS = {
+  1: P('Левый желудочек', 'Ventriculus sinister', 'chamber', 'Самая сильная камера сердца. Её стенка толщиной около сантиметра, примерно втрое толще, чем у правого желудочка. Она выталкивает кровь в аорту и дальше по всему телу.'),
+  2: P('Правый желудочек', 'Ventriculus dexter', 'chamber', 'Отправляет бедную кислородом кровь в лёгкие через лёгочный ствол. Сопротивление в лёгких невысокое, поэтому стенка у него тонкая: 3–5 мм.'),
+  3: P('Правое предсердие', 'Atrium dextrum', 'chamber', 'Принимает кровь из верхней и нижней полых вен и из коронарного синуса. В его стенке лежит синусовый узел — естественный водитель ритма, с которого начинается каждый удар.'),
+  4: P('Левое предсердие', 'Atrium sinistrum', 'chamber', 'Собирает насыщенную кислородом кровь из четырёх лёгочных вен и передаёт её в левый желудочек через митральный клапан.'),
+  5: P('Ушко правого предсердия', 'Auricula dextra', 'ear', 'Небольшой выступ на передней стенке правого предсердия, похожий на маленькое ушко. Немного увеличивает объём предсердия.'),
+  6: P('Ушко левого предсердия', 'Auricula sinistra', 'ear', 'Узкий выступ левого предсердия. При мерцательной аритмии кровь в нём застаивается, поэтому именно здесь чаще всего образуются тромбы.'),
+  7: P('Аорта', 'Aorta', 'artery', 'Самая крупная артерия тела, около 3 см в диаметре. Поднимается из левого желудочка, изгибается дугой и несёт кровь с кислородом ко всем органам.'),
+  8: P('Плечеголовной ствол', 'Truncus brachiocephalicus', 'artery', 'Первая ветвь дуги аорты. Делится на правую подключичную артерию, которая идёт к правой руке, и правую общую сонную, которая идёт к голове.'),
+  9: P('Левая общая сонная артерия', 'A. carotis communis sinistra', 'artery', 'Отходит прямо от дуги аорты и несёт кровь к левой половине шеи, лица и головного мозга.'),
+  10: P('Левая подключичная артерия', 'A. subclavia sinistra', 'artery', 'Последняя ветвь дуги аорты. Снабжает кровью левую руку, а через позвоночную артерию — часть мозга.'),
+  11: P('Лёгочный ствол', 'Truncus pulmonalis', 'partery', 'Выходит из правого желудочка и несёт к лёгким бедную кислородом кровь. Это артерия, но кровь в ней венозная, поэтому на схемах её красят синим.'),
+  12: P('Лёгочные артерии', 'Aa. pulmonales', 'partery', 'Две ветви лёгочного ствола. Каждая идёт к своему лёгкому, где кровь отдаёт углекислый газ и забирает кислород.'),
+  13: P('Верхняя полая вена', 'V. cava superior', 'vein', 'Возвращает кровь от головы, шеи, рук и верхней части туловища в правое предсердие.'),
+  14: P('Нижняя полая вена', 'V. cava inferior', 'vein', 'Самая крупная вена тела. Несёт кровь от ног, живота и органов малого таза в правое предсердие.'),
+  15: P('Лёгочные вены', 'Vv. pulmonales', 'pvein', 'Четыре вены, по две от каждого лёгкого. Это вены, но кровь в них артериальная, богатая кислородом. Они впадают в левое предсердие.'),
+  20: P('Левая коронарная артерия', 'A. coronaria sinistra', 'cor', 'Отходит от аорты сразу над аортальным клапаном и вскоре делится на две крупные ветви. Питает большую часть левого желудочка.'),
+  21: P('Передняя межжелудочковая ветвь', 'R. interventricularis anterior', 'cor', 'Спускается по передней борозде к верхушке и питает переднюю стенку и перегородку. Её закупорка вызывает тяжёлый инфаркт, поэтому её называют «артерией вдов».'),
+  22: P('Огибающая ветвь', 'R. circumflexus', 'cor', 'Огибает сердце слева по венечной борозде и питает боковую и заднюю стенки левого желудочка.'),
+  23: P('Правая коронарная артерия', 'A. coronaria dextra', 'cor', 'Идёт по правой венечной борозде и питает правый желудочек и правое предсердие. Чаще всего снабжает и синусовый узел.'),
+  24: P('Задняя межжелудочковая ветвь', 'R. interventricularis posterior', 'cor', 'Идёт по задней борозде к верхушке и питает заднюю треть межжелудочковой перегородки. У большинства людей отходит от правой коронарной артерии.'),
+  25: P('Большая вена сердца', 'V. cardiaca magna', 'cvein', 'Начинается у верхушки, поднимается рядом с передней межжелудочковой ветвью и огибает сердце слева. Впадает в коронарный синус.'),
+  26: P('Коронарный синус', 'Sinus coronarius', 'cvein', 'Широкий венозный сосуд на задней поверхности сердца. Через него в правое предсердие возвращается большая часть крови от самого сердца.'),
+  27: P('Средняя вена сердца', 'V. cardiaca media', 'cvein', 'Лежит в задней межжелудочковой борозде рядом с одноимённой артерией и впадает в коронарный синус.'),
+  28: P('Малая вена сердца', 'V. cardiaca parva', 'cvein', 'Тонкая вена в правой венечной борозде, идёт вместе с правой коронарной артерией.'),
+  29: P('Мелкие вены сердца', 'Vv. cordis', 'cvein', 'Небольшие вены стенок сердца. Собирают кровь от миокарда и несут её к крупным венам.'),
+  30: P('Ветви коронарных артерий', 'Rr. arteriarum coronariarum', 'cor', 'Мелкие артерии, которые расходятся по поверхности сердца и уходят в толщу миокарда.'),
+  31: P('Артерия синусового узла', 'A. nodi sinuatrialis', 'cor', 'Небольшая ветвь, которая питает синусовый узел, водитель ритма сердца. Чаще всего отходит от правой коронарной артерии.'),
+  32: P('Передние вены сердца', 'Vv. cardiacae anteriores', 'cvein', 'Несколько коротких вен на передней стенке правого желудочка. Впадают прямо в правое предсердие, минуя коронарный синус.'),
+  40: P('Митральный клапан', 'Valva mitralis', 'valve', 'Две створки между левым предсердием и левым желудочком. Закрывается в начале сокращения, и этот хлопок слышен как первый тон сердца.'),
+  41: P('Трёхстворчатый клапан', 'Valva tricuspidalis', 'valve', 'Три створки между правым предсердием и правым желудочком. Не дают крови вернуться в предсердие, когда желудочек сокращается.'),
+  42: P('Аортальный клапан', 'Valva aortae', 'valve', 'Три полулунные створки на выходе из левого желудочка. Их закрытие вместе с лёгочным клапаном даёт второй тон сердца.'),
+  43: P('Клапан лёгочного ствола', 'Valva trunci pulmonalis', 'valve', 'Три полулунные створки на выходе из правого желудочка. Не пускают кровь обратно из лёгочного ствола.'),
+  44: P('Межжелудочковая перегородка', 'Septum interventriculare', 'inner', 'Мышечная стена между желудочками. Она не даёт смешиваться крови с кислородом и без него, а внутри неё проходят ножки пучка Гиса.'),
+  45: P('Папиллярные мышцы и хорды', 'Mm. papillares, chordae tendineae', 'inner', 'Мышечные выступы и тонкие сухожильные нити. При сокращении они натягиваются и не дают створкам вывернуться в предсердие.'),
+};
+const PRIORITY = [1, 2, 3, 4, 7, 11, 40, 41, 42, 43, 44, 45, 13, 14, 15, 21, 23, 26, 12, 8, 9, 10, 5, 6, 22, 25, 24, 27];
+const OUTER_TOUR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 27];
+const INNER_TOUR = [40, 41, 42, 43, 44, 45];
+const QUIZ_OUTER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 21, 22, 23, 25, 26];
+const catClass = (id) => { const c = PARTS[id].cat; return c === 'vein' || c === 'cvein' || c === 'partery' ? 'vein' : (c === 'valve' || c === 'inner') ? 'valve' : ''; };
+
+/* ==========================================================================
+   6. Living-tissue material (beat, triplanar wet detail, SSS, flow, cut, highlight)
+   ========================================================================== */
+let AXIS_GLSL = 'const vec3 HC = vec3(0.0); const vec3 HU = vec3(0.0, -1.0, 0.0);';
+let AXIS = { C: [0, 0, 0], U: [0, -1, 0] };
 const BEAT_GLSL = () => `
 uniform float uVent; uniform float uAtr; uniform float uKick; uniform float uWaveFront; uniform float uTime; uniform float uVenPulse;
 vec3 hRot(vec3 v, vec3 k, float a){ float c = cos(a), s = sin(a); return v*c + cross(k, v)*s + k*dot(k, v)*(1.0 - c); }
@@ -1145,39 +1665,74 @@ vec3 beatDeform(vec3 p){
   q -= a2 * 0.12*uAtr*exp(-dot(a2, a2)*5.0)*(1.0 - wv);
   return q;
 }`;
+// identical deformation on the CPU (for labels pinned to the beating surface)
+const smoothstepJS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function beatJS(p, out) {
+  const C = AXIS.C, Uv = AXIS.U, vent = U.uVent.value, atr = U.uAtr.value;
+  const dx = p[0] - C[0], dy = p[1] - C[1], dz = p[2] - C[2];
+  let ax = dx * Uv[0] + dy * Uv[1] + dz * Uv[2];
+  let rx = dx - Uv[0] * ax, ry = dy - Uv[1] * ax, rz = dz - Uv[2] * ax;
+  const wv = smoothstepJS(-0.06, 0.24, ax), sq = vent * wv, axc = Math.max(ax, 0);
+  const sc = 1 - 0.085 * sq * (0.55 + 0.45 * smoothstepJS(0, 0.9, axc)); rx *= sc; ry *= sc; rz *= sc;
+  ax -= 0.075 * sq * axc;
+  const a = 0.12 * sq * Math.min(axc, 1.4), c = Math.cos(a), s = Math.sin(a);
+  const kx = Uv[0], ky = Uv[1], kz = Uv[2], kd = kx * rx + ky * ry + kz * rz;
+  const cx = ky * rz - kz * ry, cy = kz * rx - kx * rz, cz = kx * ry - ky * rx;
+  const nx = rx * c + cx * s + kx * kd * (1 - c), ny = ry * c + cy * s + ky * kd * (1 - c), nz = rz * c + cz * s + kz * kd * (1 - c);
+  const wb = (1 - wv) * Math.exp(-Math.max(-ax, 0) * 2.4); ax += 0.05 * vent * wb;
+  let qx = C[0] + Uv[0] * ax + nx, qy = C[1] + Uv[1] * ax + ny, qz = C[2] + Uv[2] * ax + nz;
+  const a1 = [p[0] + 0.56, p[1] - 0.32, p[2]], a2 = [p[0] - 0.10, p[1] - 0.40, p[2] + 0.44];
+  const w1 = 0.12 * atr * Math.exp(-(a1[0] ** 2 + a1[1] ** 2 + a1[2] ** 2) * 5) * (1 - wv), w2 = 0.12 * atr * Math.exp(-(a2[0] ** 2 + a2[1] ** 2 + a2[2] ** 2) * 5) * (1 - wv);
+  qx -= a1[0] * w1 + a2[0] * w2; qy -= a1[1] * w1 + a2[1] * w2; qz -= a1[2] * w1 + a2[2] * w2;
+  return out.set(qx, qy, qz);
+}
 
+const VARIANTS = {
+  BODY: ['HEART_SURF', 'HEART_DETAIL', 'CUT_BACK', 'CUT_SEC', 'HAS_GLOW', 'HAS_PART'],
+  SECTION: ['HEART_SURF', 'HEART_DETAIL', 'HEART_SECTION', 'HAS_GLOW', 'HAS_PART'],
+  GHOST: ['HEART_SURF', 'HEART_GHOST', 'CUT_FRONT', 'HAS_GLOW', 'HAS_PART'],
+  VESSEL: ['HEART_TUBE', 'CUT_BACK', 'HAS_GLOW', 'HAS_PART'],
+  DROP: ['HEART_DROP', 'CUT_BACK'],
+  VALVE: ['HEART_VALVE', 'HAS_PART'],
+};
 function livingMaterial(variant, params, extraUniforms = {}) {
   const m = new THREE.MeshPhysicalMaterial(params);
-  m.defines = m.defines || {};
-  m.defines['HEART_' + variant] = '';
-  if (variant === 'BODY') m.defines.HEART_DETAIL = '';
-  m.customProgramCacheKey = () => 'heart-' + variant;
-  m.userData.u = extraUniforms;
+  m.defines = {};
+  for (const d of VARIANTS[variant]) m.defines[d] = '';
+  m.customProgramCacheKey = () => 'heart2-' + variant;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, extraUniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 ${BEAT_GLSL()}
-#if defined(HEART_BODY) || defined(HEART_VESSEL)
+#ifdef HAS_GLOW
 attribute vec4 aGlow;
 #endif
-#ifdef HEART_VESSEL
+#ifdef HEART_TUBE
 attribute float aR;
 #endif
+#ifdef HAS_PART
+attribute float aPart;
+#endif
+#ifdef HEART_SECTION
+attribute float aKind;
+varying float vKind;
+#endif
+flat varying float vPart;
 varying vec4 vGlow; varying vec3 vObjPos; varying vec3 vObjN; varying float vWave;`)
       .replace('#include <beginnormal_vertex>', `
 float hWave = 0.0;
 vec4 hGlow = vec4(0.0);
-#if defined(HEART_BODY) || defined(HEART_VESSEL)
+#ifdef HAS_GLOW
   hGlow = aGlow;
   hWave = aGlow.w > 0.5 ? exp(-pow((aGlow.z - uWaveFront) / 0.26, 2.0)) : (aGlow.w < -0.5 ? uVenPulse * (0.55 + 0.45*sin(aGlow.z*9.0 + uTime*2.0)) : 0.0);
 #endif
 vec3 hBase = position;
-#ifdef HEART_VESSEL
+#ifdef HEART_TUBE
   hBase += normal * aR * 0.34 * hWave;
 #endif
-#ifdef HEART_BODY
-  hBase += normal * 0.018 * hWave * clamp(aGlow.x + aGlow.y, 0.0, 1.0);
+#ifdef HEART_SURF
+  hBase += normal * 0.018 * hWave * clamp(hGlow.x + hGlow.y, 0.0, 1.0);
 #endif
 vec3 hDeformed;
 vec3 objectNormal;
@@ -1190,23 +1745,50 @@ vec3 objectNormal;
   vec3 p2 = beatDeform(hBase + bb*0.012);
   objectNormal = normalize(cross(p1 - hDeformed, p2 - hDeformed));
 }
-vGlow = hGlow; vWave = hWave; vObjPos = position; vObjN = normal;`)
+vGlow = hGlow; vWave = hWave; vObjPos = position; vObjN = normal;
+#ifdef HAS_PART
+  vPart = aPart;
+#else
+  vPart = -1.0;
+#endif
+#ifdef HEART_SECTION
+  vKind = aKind;
+#endif`)
       .replace('#include <begin_vertex>', 'vec3 transformed = hDeformed;');
 
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uKick; uniform float uFlowT; uniform float uBright; uniform float uTime; uniform float uVent;
+uniform float uKick; uniform float uFlowT; uniform float uBright; uniform float uTime; uniform float uVent; uniform float uClock;
 uniform vec3 uRimDir; uniform mat3 uNMat;
 uniform vec3 uSSS; uniform vec3 uGlowA; uniform vec3 uGlowB;
+uniform float uSel; uniform vec3 uHiColor; uniform float uHiAmt; uniform float uDim;
+uniform vec3 uCutN; uniform float uCutD; uniform float uCut; uniform float uSecOn; uniform float uScan; uniform float uGhostA;
 #ifdef HEART_DETAIL
 uniform sampler2D uDetail; uniform float uDetailScale; uniform float uDetailStrength;
 #endif
+#ifdef HEART_SECTION
+varying float vKind;
+#endif
+flat varying float vPart;
 varying vec4 vGlow; varying vec3 vObjPos; varying vec3 vObjN; varying float vWave;
 float hBand(float s, float dir){
   float f = fract(s*2.4 - dir*uFlowT);
   float g = fract(s*5.3 - dir*uFlowT*1.7 + 0.37);
   return smoothstep(0.0, 0.07, f)*(1.0 - smoothstep(0.08, 0.5, f)) + 0.5*smoothstep(0.0, 0.05, g)*(1.0 - smoothstep(0.06, 0.3, g));
 }`)
+      .replace('#include <clipping_planes_fragment>', `
+float hSide = dot(vObjPos, uCutN) - uCutD;
+#ifdef CUT_BACK
+  if (hSide > uCut) discard;
+#endif
+#ifdef CUT_SEC
+  if (uSecOn > 0.5 && hSide < 0.0) discard;
+#endif
+#ifdef CUT_FRONT
+  if (hSide < uCut) discard;
+#endif
+float hIsSel = 1.0 - step(0.5, abs(vPart - uSel));
+#include <clipping_planes_fragment>`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef HEART_DETAIL
   vec3 hTn = normalize(vObjN);
@@ -1228,7 +1810,11 @@ float hBand(float s, float dir){
   hc = mix(hc, hc*vec3(1.05, 0.45, 0.85), smoothstep(0.55, 0.95, hVar)*0.45*(1.0 - hVesselness));
   hc = mix(hc, hc*vec3(1.25, 1.6, 1.2), smoothstep(0.2, 0.0, hVar)*0.25);
   diffuseColor.rgb = hc;
-#endif`)
+#endif
+#ifdef HEART_SECTION
+  if (vKind > 0.5 && vKind < 1.5) diffuseColor.rgb *= 0.86 + 0.22*sin(dot(vObjPos, vec3(41.0, 97.0, 23.0)) + hVar*7.0);
+#endif
+  diffuseColor.rgb *= 1.0 - 0.55*uDim*(1.0 - hIsSel);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 #ifdef HEART_DETAIL
   roughnessFactor = mix(roughnessFactor, 0.07, clamp(hWet, 0.0, 1.0));
@@ -1241,21 +1827,25 @@ float hBand(float s, float dir){
 #if defined(USE_CLEARCOAT) && defined(HEART_DETAIL)
   clearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.5));
 #endif`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(16.0));\n#include <opaque_fragment>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+float hGhostA = 1.0;
 {
   vec3 hV = normalize(vViewPosition);
   float hNdV = clamp(dot(normal, hV), 0.0, 1.0);
   float hFres = pow(1.0 - hNdV, 3.0);
   vec3 hL = normalize(uRimDir);
   float hTrans = pow(clamp(dot(hV, -normalize(hL + normal*0.5)), 0.0, 1.0), 3.0);
-#ifdef HEART_BODY
+#ifdef HEART_SURF
   float hG = clamp(vGlow.x + vGlow.y, 0.0, 1.0);
   totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.03 + 0.5*hFres + 1.15*hTrans) * (1.0 - 0.55*hG) * (1.0 + 0.4*uKick);
   vec3 hGc = vGlow.x*uGlowA + vGlow.y*uGlowB;
   totalEmissiveRadiance += hGc * uBright * (0.015 + 0.10*hBand(vGlow.z, vGlow.w) + 0.5*vWave);
 #endif
-#ifdef HEART_VESSEL
+#ifdef HEART_SECTION
+  if (vKind > 0.5 && vKind < 1.5) totalEmissiveRadiance += vec3(1.0, 0.16, 0.12) * diffuseColor.rgb * 0.55;
+  if (vKind > 1.5) totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.35 + 0.8*hFres) * (1.0 + 0.5*uKick);
+#endif
+#ifdef HEART_TUBE
   float hB = hBand(vGlow.z, vGlow.w);
   totalEmissiveRadiance += uGlowA * uBright * (0.08 + 0.75*hB + 2.2*vWave);
   totalEmissiveRadiance += uGlowB * uBright * hFres * 0.9;
@@ -1264,17 +1854,89 @@ float hBand(float s, float dir){
 #ifdef HEART_DROP
   totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.3*hFres + 0.8*hTrans);
 #endif
-}`);
+#ifdef HEART_VALVE
+  totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.12 + 0.7*hFres + 1.3*hTrans);
+#endif
+#ifdef HEART_GHOST
+  hGhostA = (0.03 + 0.5*hFres) * uGhostA;
+  totalEmissiveRadiance += vec3(1.0, 0.28, 0.2) * hFres * 0.8;
+#endif
+  float hStripe = 0.5 + 0.5*sin(uClock*4.0 - (vObjPos.y + vObjPos.x*0.5)*26.0);
+  totalEmissiveRadiance += uHiColor * uHiAmt * hIsSel * (0.025 + 0.5*hFres + 0.07*hStripe) * (0.8 + 0.2*sin(uClock*5.0));
+  float hScan = exp(-pow((hSide - uCut) / 0.016, 2.0)) * uScan;
+  totalEmissiveRadiance += vec3(1.0, 0.55, 0.3) * hScan * 4.0;
+#ifdef HEART_GHOST
+  hGhostA = max(hGhostA, hIsSel*uHiAmt*0.3 + hScan*0.9 * uGhostA);
+#endif
+}`)
+      .replace('#include <opaque_fragment>', `outgoingLight = min(outgoingLight, vec3(16.0));
+#ifdef HEART_GHOST
+  gl_FragColor = vec4(outgoingLight * hGhostA, 1.0);
+#else
+  #include <opaque_fragment>
+#endif`);
   };
   return m;
 }
+const beatUniforms = () => ({ uVent: U.uVent, uAtr: U.uAtr, uKick: U.uKick, uWaveFront: U.uWaveFront, uTime: U.uTime, uVenPulse: U.uVenPulse });
 
 /* ==========================================================================
-   6. Build the heart
+   7. Generation (in a Web Worker so the page stays smooth)
+   ========================================================================== */
+function collectBuffers(o, set = new Set()) {
+  if (!o || typeof o !== 'object') return set;
+  if (ArrayBuffer.isView(o)) { set.add(o.buffer); return set; }
+  for (const k in o) collectBuffers(o[k], set);
+  return set;
+}
+function runGenerator(cell, onProgress) {
+  const pack = (H) => ({ body: H.body, arteries: H.arteries, veins: H.veins, droplets: H.droplets, axis: H.axis, anchors: H.anchors, valves: H.valves, pap: H.pap, cut: H.cut });
+  let sectionResolve; const section = new Promise((r) => { sectionResolve = r; });
+  const heart = new Promise((resolve, reject) => {
+    const fallback = async () => {
+      const H = await buildHeart({ cell, tick: (p, m) => new Promise((r) => { onProgress(p, m); setTimeout(r, 16); }) });
+      resolve(pack(H));
+      const lazy = () => H.buildSection(); lazy.__lazy = true;   // built on first use (main thread)
+      sectionResolve(lazy);
+    };
+    let w;
+    try {
+      const src = `${buildHeart.toString()}
+self.onmessage = async (e) => {
+  try {
+    const H = await buildHeart({ cell: e.data.cell, tick: async (p, msg) => self.postMessage({ type: 'progress', p, msg }) });
+    const out = (${pack.toString()})(H);
+    self.postMessage({ type: 'heart', H: out }, [...(${collectBuffers.toString()})(out)]);
+    const S = await H.buildSection();
+    self.postMessage({ type: 'section', S }, [...(${collectBuffers.toString()})(S)]);
+  } catch (err) { self.postMessage({ type: 'error', message: String((err && err.stack) || err) }); }
+};`;
+      w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    } catch (e) { fallback().catch(reject); return; }
+    let gotHeart = false;
+    w.onmessage = (e) => {
+      const d = e.data;
+      if (d.type === 'progress') onProgress(d.p, d.msg);
+      else if (d.type === 'heart') { gotHeart = true; resolve(d.H); }
+      else if (d.type === 'section') { sectionResolve(() => d.S); w.terminate(); }
+      else if (d.type === 'error') { console.warn('worker:', d.message); w.terminate(); if (!gotHeart) fallback().catch(reject); }
+    };
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); if (!gotHeart) fallback().catch(reject); };
+    w.postMessage({ cell });
+  });
+  return { heart, section };
+}
+
+/* ==========================================================================
+   8. Scene objects
    ========================================================================== */
 const heart = new THREE.Group();
 scene.add(heart);
 const tmpM4 = new THREE.Matrix4();
+const M = {};                 // meshes
+let GEN = null, H = null;
+let CUT_MAX = 2;
+const CUTN = new THREE.Vector3(0, 0, 1);
 
 function geo(o, attrs) {
   const g = new THREE.BufferGeometry();
@@ -1284,65 +1946,779 @@ function geo(o, attrs) {
   return g;
 }
 
+/* ---------- valves (leaflets rebuilt every frame on the CPU, beat applied on the GPU) ---------- */
+const easeInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+function avOpen(ph) {           // mitral / tricuspid: open in diastole, shut at S1
+  if (ph < 0.13) return 1;
+  if (ph < 0.165) return 1 - easeInOut((ph - 0.13) / 0.035);
+  if (ph < 0.50) return 0;
+  if (ph < 0.58) return easeInOut((ph - 0.50) / 0.08);
+  if (ph < 0.90) return 1 - 0.32 * Math.sin(Math.PI * (ph - 0.58) / 0.32);
+  return 1;
+}
+function slOpen(ph) {           // aortic / pulmonary: open in ejection, shut at S2
+  if (ph < 0.19) return 0;
+  if (ph < 0.235) return easeOut((ph - 0.19) / 0.045);
+  if (ph < 0.39) return 1;
+  if (ph < 0.43) return 1 - easeInOut((ph - 0.39) / 0.04);
+  return 0;
+}
+function makeValve(v, mat) {
+  const NS = 14, NT = 8, cusps = v.cusps;
+  const per = (NS + 1) * (NT + 1), nV = cusps * per;
+  const pos = new Float32Array(nV * 3), part = new Float32Array(nV).fill(v.part);
+  const idx = [];
+  for (let k = 0; k < cusps; k++) for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
+    const a = k * per + i * (NT + 1) + j, b = a + NT + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nV * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
+  g.setIndex(idx);
+  const C = new THREE.Vector3(...v.c), A = new THREE.Vector3(...v.axis);
+  const uu = new THREE.Vector3().crossVectors(A, Math.abs(A.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
+  const ww = new THREE.Vector3().crossVectors(A, uu);
+  g.boundingSphere = new THREE.Sphere(C.clone(), v.r * 3);
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.userData.valve = v;
+  // annulus ring
+  const ringPts = [];
+  for (let i = 0; i < 40; i++) { const t = (i / 40) * Math.PI * 2; ringPts.push(C.clone().addScaledVector(uu, Math.cos(t) * v.r).addScaledVector(ww, Math.sin(t) * v.r)); }
+  const rg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 60, 0.011, 6, true);
+  rg.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(rg.attributes.position.count).fill(v.part), 1));
+  const ring = new THREE.Mesh(rg, mat);
+  const sl = v.type === 'sl', R = v.r;
+  const hC = sl ? 0.32 * R : 0.10 * R, hK = sl ? 0.5 * R : 0.05 * R, hO = sl ? 0.95 * R : 0.9 * R;
+  const tmp = new THREE.Vector3(), H0 = new THREE.Vector3(), E = new THREE.Vector3(), Ec = new THREE.Vector3(), Eo = new THREE.Vector3(), rd = new THREE.Vector3(), ed = new THREE.Vector3();
+  const chordPts = [];   // [vertexIndex, tipIndex]
+  if (!sl) for (let k = 0; k < cusps; k++) for (const s of [0.28, 0.5, 0.72]) for (const t of [1, 0.72]) {
+    if (s === 0.5 && t === 0.72) continue;
+    chordPts.push([k * per + Math.round(s * NS) * (NT + 1) + Math.round(t * NT), (k + (s > 0.5 ? 1 : 0)) % v.pap.length]);
+  }
+  function update(o, time) {
+    for (let k = 0; k < cusps; k++) {
+      const th0 = v.rot + (k / cusps) * Math.PI * 2, dth = (Math.PI * 2) / cusps;
+      for (let i = 0; i <= NS; i++) {
+        const s = i / NS, th = th0 + s * dth;
+        rd.copy(uu).multiplyScalar(Math.cos(th)).addScaledVector(ww, Math.sin(th));
+        H0.copy(C).addScaledVector(rd, R);
+        const wC = Math.abs(2 * s - 1), the = s < 0.5 ? th0 : th0 + dth;
+        ed.copy(uu).multiplyScalar(Math.cos(the)).addScaledVector(ww, Math.sin(the));
+        Ec.copy(C).addScaledVector(A, hC + (hK - hC) * wC).addScaledVector(ed, R * wC * 0.985);
+        Eo.copy(C).addScaledVector(A, hO + (hK - hO) * wC * wC).addScaledVector(rd, R * (0.84 + 0.15 * wC));
+        E.lerpVectors(Ec, Eo, o);
+        for (let j = 0; j <= NT; j++) {
+          const t = j / NT, bell = Math.sin(Math.PI * t) * Math.sin(Math.PI * s);
+          tmp.lerpVectors(H0, E, t);
+          tmp.addScaledVector(A, -(sl ? 0.34 : 0.2) * R * bell * (1 - o));
+          tmp.addScaledVector(rd, 0.07 * R * bell * o);
+          tmp.addScaledVector(A, 0.02 * R * Math.sin(t * 7 + time * 23 + k * 2) * o * t);
+          const q = (k * per + i * (NT + 1) + j) * 3;
+          pos[q] = tmp.x; pos[q + 1] = tmp.y; pos[q + 2] = tmp.z;
+        }
+      }
+    }
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
+  }
+  return { mesh, ring, update, chordPts, pos, v };
+}
+
+/* ---------- blood flowing through the chambers (cut-away view) ---------- */
+function makeBlood(n) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const paths = [
+    { side: 'R', pts: [V(-0.51, 1.12, -0.01), V(-0.53, 0.78, 0.0), V(-0.56, 0.36, 0.02), V(-0.36, 0.12, 0.12), V(-0.16, -0.14, 0.26), V(0.02, -0.34, 0.29), V(-0.03, -0.05, 0.31), V(0.08, 0.32, 0.30), V(0.17, 0.66, 0.23), V(0.21, 0.90, 0.03)], av: 3, sl: 7 },
+    { side: 'R', pts: [V(-0.52, -0.12, -0.52), V(-0.52, 0.06, -0.26), V(-0.56, 0.26, -0.02), V(-0.36, 0.12, 0.12), V(-0.12, -0.20, 0.27), V(0.05, -0.40, 0.28), V(-0.02, -0.02, 0.31), V(0.08, 0.32, 0.30), V(0.17, 0.66, 0.23), V(0.21, 0.90, 0.03)], av: 3, sl: 7 },
+    { side: 'L', pts: [V(0.78, 0.58, -0.57), V(0.42, 0.48, -0.50), V(0.12, 0.40, -0.43), V(0.17, 0.17, -0.28), V(0.30, -0.18, -0.10), V(0.44, -0.58, 0.04), V(0.27, -0.26, -0.02), V(0.10, 0.03, -0.02), V(-0.04, 0.32, 0.05), V(-0.10, 0.66, 0.11), V(-0.11, 0.95, 0.07)], av: 3, sl: 8 },
+    { side: 'L', pts: [V(-0.58, 0.58, -0.61), V(-0.22, 0.48, -0.54), V(0.06, 0.40, -0.45), V(0.17, 0.17, -0.28), V(0.26, -0.22, -0.14), V(0.40, -0.62, 0.0), V(0.24, -0.24, -0.04), V(0.10, 0.03, -0.02), V(-0.04, 0.32, 0.05), V(-0.10, 0.66, 0.11), V(-0.11, 0.95, 0.07)], av: 3, sl: 8 },
+  ].map((p) => {
+    const curve = new THREE.CatmullRomCurve3(p.pts, false, 'centripetal');
+    const N = 160, samples = curve.getSpacedPoints(N);
+    const len = p.pts.length - 1;
+    // convert waypoint indices to arc-length fractions
+    const lens = []; let acc = 0; for (let i = 0; i < p.pts.length; i++) { if (i) acc += p.pts[i].distanceTo(p.pts[i - 1]); lens.push(acc); }
+    return { ...p, samples, N, uAV: lens[p.av] / acc, uSL: lens[p.sl] / acc, len };
+  });
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const pi = i % paths.length, side = paths[pi].side;
+    const c = side === 'R' ? [0.22 + Math.random() * 0.1, 0.32 + Math.random() * 0.12, 1.0] : [1.0, 0.12 + Math.random() * 0.1, 0.08];
+    col.set(c, i * 3);
+    size[i] = 0.022 + Math.random() * 0.024;
+    parts.push({ p: pi, u: Math.random(), off: new THREE.Vector3((Math.random() - 0.5) * 0.09, (Math.random() - 0.5) * 0.09, (Math.random() - 0.5) * 0.09), j: Math.random(), sp: 0.8 + Math.random() * 0.4 });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...beatUniforms(), uScale: { value: 900 }, uSecFade: U.uSecFade },
+    vertexShader: `${BEAT_GLSL()}
+      attribute vec3 aCol; attribute float aSize; uniform float uScale; varying vec3 vCol;
+      void main(){ vec4 mv = modelViewMatrix * vec4(beatDeform(position), 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / -mv.z, 1.5, 40.0); vCol = aCol; }`,
+    fragmentShader: `uniform float uSecFade; varying vec3 vCol;
+      void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = smoothstep(0.5, 0.0, d); a = a*a*(0.6 + 0.4*smoothstep(0.35, 0.0, d));
+        gl_FragColor = vec4(vCol * a * uSecFade * 1.6, 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false;
+  const tmp = new THREE.Vector3();
+  function update(dt, av, sl, speed) {
+    for (let i = 0; i < n; i++) {
+      const q = parts[i], path = paths[q.p];
+      let sp;
+      if (q.u < path.uAV) sp = 0.05 + 0.32 * av;
+      else if (q.u < path.uSL) sp = 0.42 * av + 1.1 * sl;
+      else sp = 0.12 + 1.3 * sl;
+      let nu = q.u + sp * dt * speed * q.sp * 0.55;
+      if (q.u < path.uAV && nu >= path.uAV && av < 0.25) nu = path.uAV - 0.01 - q.j * 0.06;
+      if (q.u < path.uSL && nu >= path.uSL && sl < 0.25) nu = path.uSL - 0.01 - q.j * 0.08;
+      if (nu >= 1) nu = Math.random() * 0.04;
+      q.u = Math.max(q.u, Math.min(nu, 1)); if (nu < q.u - 0.5) q.u = nu;
+      const f = q.u * path.N, i0 = Math.min(path.N - 1, Math.floor(f)), fr = f - i0;
+      tmp.lerpVectors(path.samples[i0], path.samples[i0 + 1], fr).add(q.off);
+      pos[i * 3] = tmp.x; pos[i * 3 + 1] = tmp.y; pos[i * 3 + 2] = tmp.z;
+    }
+    g.attributes.position.needsUpdate = true;
+  }
+  return { points: pts, update, mat };
+}
+
+/* ==========================================================================
+   9. Build everything
+   ========================================================================== */
+let SECTION = null;           // {mesh, valves, chordae, blood, sheet, anchors}
+let sectionLoader = null;     // promise resolving to a function that returns the section data
+
 async function init() {
   const ldTxt = document.getElementById('ldTxt'), ldBar = document.getElementById('ldBar');
-  const tick = (p, msg) => new Promise((res) => { ldBar.style.width = (p * 100).toFixed(0) + '%'; if (msg) ldTxt.textContent = msg; setTimeout(res, 16); });
-  await tick(0.08, 'Формирую анатомию');
-  const H = await buildHeart({ cell: isSmall() ? 0.0175 : 0.0155, tick });
+  const progress = (p, msg) => { ldBar.style.width = (p * 100).toFixed(0) + '%'; if (msg) ldTxt.textContent = msg; };
+  progress(0.06, 'Формирую анатомию');
+  GEN = runGenerator(isSmall() ? 0.0175 : 0.0155, progress);
+  H = await GEN.heart;
+  sectionLoader = GEN.section;
+  AXIS = H.axis;
   AXIS_GLSL = `const vec3 HC = vec3(${H.axis.C.map((v) => v.toFixed(4)).join(',')}); const vec3 HU = vec3(${H.axis.U.map((v) => v.toFixed(4)).join(',')});`;
+  CUTN.set(...H.cut.n);
+  U.uCutN.value.copy(CUTN); U.uCutD.value = H.cut.d;
+  { const p = H.body.position; let mx = -9; for (let i = 0; i < p.length; i += 3) mx = Math.max(mx, p[i] * CUTN.x + p[i + 1] * CUTN.y + p[i + 2] * CUTN.z - H.cut.d); CUT_MAX = mx + 0.06; }
+  U.uCut.value = CUT_MAX;
 
   const detail = buildDetailTexture(512);
-
-  const bodyMat = livingMaterial('BODY', {
-    vertexColors: true, roughness: 0.34, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.06,
-    ior: 1.42, specularIntensity: 0.7, envMapIntensity: 1.6,
-  }, {
+  const surfUniforms = {
     uDetail: { value: detail }, uDetailScale: { value: 2.3 }, uDetailStrength: { value: 1.1 },
     uSSS: { value: new THREE.Color(1.0, 0.2, 0.12) },
     uGlowA: { value: new THREE.Color(1.0, 0.10, 0.06) }, uGlowB: { value: new THREE.Color(0.10, 0.22, 1.0) },
-  });
-  const body = new THREE.Mesh(geo(H.body, [['position', H.body.position, 3], ['normal', H.body.normal, 3], ['color', H.body.color, 3], ['aGlow', H.body.glow, 4]]), bodyMat);
+  };
+  const bodyParams = { vertexColors: true, roughness: 0.34, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.06, ior: 1.42, specularIntensity: 0.7, envMapIntensity: 1.6 };
+  const bodyMat = livingMaterial('BODY', bodyParams, surfUniforms);
+  const bodyGeo = geo(H.body, [['position', H.body.position, 3], ['normal', H.body.normal, 3], ['color', H.body.color, 3], ['aGlow', H.body.glow, 4], ['aPart', H.body.part, 1]]);
+  M.body = new THREE.Mesh(bodyGeo, bodyMat);
+  M.ghost = new THREE.Mesh(bodyGeo, livingMaterial('GHOST', { ...bodyParams, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, surfUniforms));
+  M.ghost.visible = false; M.ghost.renderOrder = 5;
+  M.secMat = livingMaterial('SECTION', { ...bodyParams, roughness: 0.3, clearcoatRoughness: 0.05 }, surfUniforms);
 
-  const artMat = livingMaterial('VESSEL', {
-    color: new THREE.Color('#ff1830'), roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25,
-  }, {
-    uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) },
-    uGlowA: { value: new THREE.Color(1.0, 0.09, 0.05).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.42, 0.22).multiplyScalar(0.55) },
-  });
-  const veinMat = livingMaterial('VESSEL', {
-    color: new THREE.Color('#1b33e0'), roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25,
-  }, {
-    uSSS: { value: new THREE.Color(0.6, 0.25, 0.55) },
-    uGlowA: { value: new THREE.Color(0.07, 0.20, 1.0).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.36, 0.40).multiplyScalar(0.45) },
-  });
-  const tube = (T) => geo(T, [['position', T.position, 3], ['normal', T.normal, 3], ['aGlow', T.glow, 4], ['aR', T.radius, 1]]);
-  const arteries = new THREE.Mesh(tube(H.arteries), artMat);
-  const veins = new THREE.Mesh(tube(H.veins), veinMat);
+  const tubeAttrs = (T) => [['position', T.position, 3], ['normal', T.normal, 3], ['aGlow', T.glow, 4], ['aR', T.radius, 1], ['aPart', T.part, 1]];
+  M.arteries = new THREE.Mesh(geo(H.arteries, tubeAttrs(H.arteries)), livingMaterial('VESSEL', { color: new THREE.Color('#ff1830'), roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25 }, {
+    uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) }, uGlowA: { value: new THREE.Color(1.0, 0.09, 0.05).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.42, 0.22).multiplyScalar(0.55) },
+  }));
+  M.veins = new THREE.Mesh(geo(H.veins, tubeAttrs(H.veins)), livingMaterial('VESSEL', { color: new THREE.Color('#1b33e0'), roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25 }, {
+    uSSS: { value: new THREE.Color(0.6, 0.25, 0.55) }, uGlowA: { value: new THREE.Color(0.07, 0.20, 1.0).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.36, 0.40).multiplyScalar(0.45) },
+  }));
+  M.drops = new THREE.Mesh(geo(H.droplets, [['position', H.droplets.position, 3], ['normal', H.droplets.normal, 3]]), livingMaterial('DROP', {
+    color: new THREE.Color('#9c0d1d'), roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.33, specularIntensity: 1.0, envMapIntensity: 2.4,
+  }, { uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) } }));
+  M.valveMat = livingMaterial('VALVE', { color: new THREE.Color('#f0b9ae'), roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, envMapIntensity: 1.4 }, { uSSS: { value: new THREE.Color(1.0, 0.35, 0.25) } });
 
-  const dropMat = livingMaterial('DROP', {
-    color: new THREE.Color('#9c0d1d'), roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02,
-    ior: 1.33, specularIntensity: 1.0, envMapIntensity: 2.4,
-  }, { uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) } });
-  const drops = new THREE.Mesh(geo(H.droplets, [['position', H.droplets.position, 3], ['normal', H.droplets.normal, 3]]), dropMat);
-
-  heart.add(body, arteries, veins, drops);
-  heart.userData.meshes = [body, arteries, veins, drops];
-  // frame the model: centre of the ventricles + arch
+  heart.add(M.body, M.arteries, M.veins, M.drops, M.ghost);
   heart.position.set(-0.04, -0.42, 0.06);
   heart.rotation.set(0.06, -0.18, 0.02);
   heart.userData.base = { y: heart.position.y, rx: heart.rotation.x, ry: heart.rotation.y, rz: heart.rotation.z };
 
-  // warm-up compile (avoids a hitch on the first frame)
-  await tick(0.97, 'Компилирую шейдеры');
+  buildHotspots();
+  progress(0.97, 'Компилирую шейдеры');
+  await new Promise((r) => setTimeout(r, 16));
   renderer.compile(scene, camera);
-  await tick(1.0, 'Готово');
+  progress(1, 'Готово');
   document.body.classList.add('ready');
   setTimeout(() => document.getElementById('loader').remove(), 1500);
+  setTimeout(() => { peek.ready = true; }, 2200);
   window.__heartReady = true;
+  // prepare the cut-away quietly in the background
+  sectionLoader.then((get) => { if (!get.__lazy) ensureSection(); });
+}
+
+async function ensureSection() {
+  if (SECTION) return SECTION;
+  if (ensureSection.p) return ensureSection.p;
+  ensureSection.p = (async () => {
+    const get = await sectionLoader;
+    const S = await get();
+    const mesh = new THREE.Mesh(geo(S, [['position', S.position, 3], ['normal', S.normal, 3], ['color', S.color, 3], ['aGlow', S.glow, 4], ['aPart', S.part, 1], ['aKind', S.kind, 1]]), M.secMat);
+    mesh.visible = false;
+    const valves = H.valves.map((v) => makeValve(v, M.valveMat));
+    const vg = new THREE.Group(); valves.forEach((v) => vg.add(v.mesh, v.ring)); vg.visible = false;
+    // chordae tendineae
+    const nCh = valves.reduce((a, v) => a + v.chordPts.length, 0);
+    const chG = new THREE.BufferGeometry();
+    chG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nCh * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const chordae = new THREE.LineSegments(chG, new THREE.ShaderMaterial({
+      uniforms: { ...beatUniforms(), uSecFade: U.uSecFade },
+      vertexShader: `${BEAT_GLSL()}\nvoid main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(beatDeform(position), 1.0); }`,
+      fragmentShader: `uniform float uSecFade; void main(){ gl_FragColor = vec4(vec3(1.0, 0.84, 0.78) * 0.85, 0.9 * uSecFade); }`,
+      transparent: true, depthWrite: false,
+    }));
+    chordae.frustumCulled = false; chordae.visible = false;
+    const blood = makeBlood(isSmall() ? 170 : 260); blood.points.visible = false;
+    // laser sheet that sweeps through the heart
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.ShaderMaterial({
+      uniforms: { uAmt: { value: 0 }, uClock: U.uClock },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float uAmt; uniform float uClock; varying vec2 vUv;
+        void main(){ vec2 p = vUv - 0.5; float r = length(p) * 2.0;
+          vec2 g = abs(fract(vUv * 26.0 + vec2(0.0, uClock*0.6)) - 0.5); float grid = smoothstep(0.47, 0.5, max(g.x, g.y));
+          float a = smoothstep(0.85, 0.1, r) * (0.035 + grid * 0.13) * uAmt;
+          gl_FragColor = vec4(vec3(1.0, 0.5, 0.32) * a, 1.0); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    }));
+    sheet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), CUTN);
+    sheet.visible = false;
+    heart.add(mesh, vg, chordae, blood.points, sheet);
+    SECTION = { mesh, valves, vg, chordae, blood, sheet, anchors: S.anchors, nCh };
+    addSectionHotspots(S.anchors);
+    blood.mat.uniforms.uScale.value = (innerHeight * renderer.getPixelRatio() / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    // pre-compile the cut-away shaders while they are still hidden
+    const hidden = [mesh, vg, chordae, blood.points, sheet, M.ghost];
+    hidden.forEach((o) => { o.visible = true; });
+    renderer.compile(scene, camera);
+    hidden.forEach((o) => { o.visible = false; });
+    return SECTION;
+  })();
+  return ensureSection.p;
+}
+
+function updateSectionObjects(dt) {
+  if (!SECTION) return;
+  const ph = state.phase, ao = avOpen(ph), so = slOpen(ph);
+  if (SECTION.vg.visible) {
+    const t = state.time;
+    for (const v of SECTION.valves) v.update(v.v.type === 'av' ? ao : so, t);
+    // chordae: leaflet edge → papillary tip, slack when the valve is open
+    const arr = SECTION.chordae.geometry.attributes.position.array; let o = 0;
+    for (const v of SECTION.valves) {
+      const A = v.v.axis;
+      for (const [vi, ti] of v.chordPts) {
+        const ax = v.pos[vi * 3], ay = v.pos[vi * 3 + 1], az = v.pos[vi * 3 + 2];
+        const tip = v.v.pap[ti];
+        const sag = 0.035 * ao;
+        const mx = (ax + tip[0]) / 2 - A[0] * sag, my = (ay + tip[1]) / 2 - A[1] * sag, mz = (az + tip[2]) / 2 - A[2] * sag;
+        arr.set([ax, ay, az, mx, my, mz, mx, my, mz, tip[0], tip[1], tip[2]], o); o += 12;
+      }
+    }
+    SECTION.chordae.geometry.attributes.position.needsUpdate = true;
+  }
+  if (SECTION.blood.points.visible) SECTION.blood.update(state.running ? dt : 0, ao, so, Math.max(0.6, state.bpm / 60));
 }
 
 /* ==========================================================================
-   7. Post-processing: bloom + cinematic grade (vignette, grain, fringe)
+   10. Cut-away transition
+   ========================================================================== */
+const cut = { target: 0, p: 0, scan: 0, used: false };
+async function setSection(on) {
+  if (on && !SECTION) {
+    cutBtn.classList.add('busy');
+    showToast('Готовлю разрез…');
+    await ensureSection();
+    cutBtn.classList.remove('busy');
+  }
+  cut.target = on ? 1 : 0;
+  cutBtn.classList.toggle('on', on);
+  cutBtn.classList.remove('nudge');
+  if (on) {
+    cut.used = true; peek.hide = true;
+    try { localStorage.setItem('heart3d.cut', '1'); } catch (e) {}
+    // turn the camera to face the cut
+    heart.updateMatrixWorld();
+    const nW = CUTN.clone().transformDirection(heart.matrixWorld);
+    const cur = camera.position.clone().sub(controls.target).normalize();
+    const dir = nW.multiplyScalar(0.82).add(cur.multiplyScalar(0.18)).normalize();
+    dir.y = Math.max(dir.y, 0.12); dir.normalize();
+    flyTo(dir.multiplyScalar(homeDist() * 0.92), new THREE.Vector3(0, 0, 0), 1.7);
+    setTimeout(() => { if (cut.target === 1) showToast('Клапаны открываются и закрываются в такт сердцу. Нажми на любую часть, чтобы узнать название', 4200); }, 1700);
+  }
+  refreshHotspots();
+}
+function updateCut(dt) {
+  const prev = cut.p;
+  if (cut.p !== cut.target) {
+    const sp = dt / 1.7;
+    cut.p = cut.target > cut.p ? Math.min(1, cut.p + sp) : Math.max(0, cut.p - sp);
+    cut.scan = 1;
+  } else cut.scan = Math.max(0, cut.scan - dt * 1.2);
+  const e = easeInOut(cut.p);
+  U.uCut.value = THREE.MathUtils.lerp(CUT_MAX, 0.0, e);
+  U.uScan.value = cut.p > 0 && cut.p < 1 ? cut.scan : cut.scan * cut.scan * 0.45;
+  const active = cut.p > 0;
+  U.uSecOn.value = active && SECTION ? 1 : 0;
+  U.uGhostA.value = smoothstepJS(0.0, 0.35, cut.p);
+  U.uSecFade.value = smoothstepJS(0.35, 1.0, cut.p);
+  if (M.body) { M.body.visible = cut.p < 1; M.ghost.visible = active; }
+  if (SECTION) {
+    SECTION.mesh.visible = active;
+    SECTION.vg.visible = SECTION.chordae.visible = SECTION.blood.points.visible = cut.p > 0.3;
+    SECTION.sheet.visible = cut.p > 0 && cut.p < 1;
+    SECTION.sheet.material.uniforms.uAmt.value = Math.sin(Math.PI * cut.p);
+    const ctr = new THREE.Vector3(0.12, 0.05, 0.0);
+    const d = ctr.dot(CUTN) - U.uCutD.value;
+    SECTION.sheet.position.copy(ctr).addScaledVector(CUTN, -d + U.uCut.value);
+  }
+  if (prev < 1 && cut.p === 1) refreshHotspots();
+  if (prev > 0 && cut.p === 0) refreshHotspots();
+}
+
+/* ==========================================================================
+   11. Camera flights
+   ========================================================================== */
+const fly = { on: false, t: 0, dur: 1.2, fromT: new THREE.Vector3(), toT: new THREE.Vector3(), fromD: new THREE.Vector3(), toD: new THREE.Vector3(), fromL: 1, toL: 1 };
+let homeDistance = 7;
+const homeDist = () => homeDistance;
+function flyTo(pos, target, dur = 1.3) {
+  fly.on = true; fly.t = 0; fly.dur = dur;
+  fly.fromT.copy(controls.target); fly.toT.copy(target);
+  const fo = camera.position.clone().sub(controls.target), to = pos.clone().sub(target);
+  fly.fromL = fo.length(); fly.toL = to.length();
+  fly.fromD.copy(fo.normalize()); fly.toD.copy(to.normalize());
+}
+function flyHome(dur = 1.2) {
+  const d = camera.position.clone().sub(controls.target).normalize();
+  flyTo(d.multiplyScalar(homeDist()), new THREE.Vector3(0, 0, 0), dur);
+}
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function updateFly(dt) {
+  if (!fly.on) return;
+  fly.t = Math.min(1, fly.t + dt / fly.dur);
+  const e = fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
+  controls.target.lerpVectors(fly.fromT, fly.toT, e);
+  qb.setFromUnitVectors(fly.fromD, fly.toD); qa.identity().slerp(qb, e);
+  const dir = fly.fromD.clone().applyQuaternion(qa);
+  camera.position.copy(controls.target).addScaledVector(dir, THREE.MathUtils.lerp(fly.fromL, fly.toL, e));
+  if (fly.t >= 1) fly.on = false;
+}
+function partView(id) {
+  const a = anchorOf(id); if (!a) return null;
+  heart.updateMatrixWorld();
+  const pW = heart.localToWorld(new THREE.Vector3(...a.p));
+  const inner = id >= 40;
+  const nW = (inner ? CUTN.clone() : new THREE.Vector3(...a.n)).transformDirection(heart.matrixWorld);
+  const cur = camera.position.clone().sub(controls.target).normalize();
+  const dir = nW.clone().multiplyScalar(0.8).add(cur.multiplyScalar(0.2)).normalize();
+  dir.y += 0.12; dir.normalize();
+  const target = pW.clone().lerp(new THREE.Vector3(0, 0, 0), inner ? 0.25 : 0.35);
+  const dist = (isSmall() ? 1.25 : 1) * (inner ? 3.4 : 3.9);
+  return { pos: target.clone().addScaledVector(dir, dist), target };
+}
+function flyToPart(id, dur = 1.25) { const v = partView(id); if (v) flyTo(v.pos, v.target, dur); }
+
+/* ==========================================================================
+   12. Hotspots (labels pinned to the beating surface)
+   ========================================================================== */
+const hsLayer = document.getElementById('hotspots'), svg = document.getElementById('lines');
+const HS = [];   // {id, a, el, path, inner, vis, x, y, lx, ly}
+const anchorOf = (id) => (id >= 40 ? SECTION && SECTION.anchors[id] : H && H.anchors[id]);
+function makeHotspot(id, a, inner) {
+  const el = document.createElement('div'); el.className = 'hs ' + catClass(id);
+  el.innerHTML = `<div class="dot"></div><div class="lbl"><i></i>${PARTS[id].name}</div>`;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.appendChild(path); hsLayer.appendChild(el);
+  const h = { id, a, el, path, inner, vis: false, x: 0, y: 0, lx: 0, ly: 0, side: 1, lbl: el.querySelector('.lbl') };
+  const pick = (e) => { e.stopPropagation(); if (mode === 'anat') selectPart(id, true); };
+  el.querySelector('.dot').addEventListener('click', pick);
+  h.lbl.addEventListener('click', pick);
+  h.lbl.addEventListener('mouseenter', () => { if (mode === 'anat' && selected == null) hover(id, true); });
+  h.lbl.addEventListener('mouseleave', () => { if (mode === 'anat' && selected == null) hover(id, false); });
+  HS.push(h);
+}
+function buildHotspots() { for (const id of OUTER_TOUR) if (H.anchors[id]) makeHotspot(id, H.anchors[id], false); }
+function addSectionHotspots(an) { for (const id of INNER_TOUR) if (an[id]) makeHotspot(id, an[id], true); refreshHotspots(); }
+function tourList() { return cut.p === 1 ? [...INNER_TOUR, ...OUTER_TOUR.filter((id) => sideOf(id) < 0)] : OUTER_TOUR; }
+function sideOf(id) { const a = anchorOf(id); return a ? a.p[0] * CUTN.x + a.p[1] * CUTN.y + a.p[2] * CUTN.z - U.uCutD.value : 0; }
+let hsStagger = 0;
+function refreshHotspots() { hsStagger = performance.now(); }
+const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Vector3();
+function updateHotspots() {
+  const show = mode === 'anat';
+  const w = innerWidth, h = innerHeight;
+  heart.updateMatrixWorld();
+  _c.set(0, 0, 0).project(camera);
+  const cx = (_c.x * 0.5 + 0.5) * w;
+  const list = show ? new Set(tourList()) : null;
+  const vis = [];
+  for (const hs of HS) {
+    let ok = show && list.has(hs.id) && (!hs.inner || cut.p === 1);
+    if (ok) {
+      beatJS(hs.a.p, _v); heart.localToWorld(_v);
+      const camDir = camera.position.clone().sub(_v).normalize();
+      if (hs.inner) ok = CUTN.clone().transformDirection(heart.matrixWorld).dot(camDir) > 0.15;
+      else { _n.set(...hs.a.n).transformDirection(heart.matrixWorld); ok = _n.dot(camDir) > 0.08; }
+      if (ok) { _v.project(camera); hs.x = (_v.x * 0.5 + 0.5) * w; hs.y = (-_v.y * 0.5 + 0.5) * h; ok = _v.z < 1 && hs.x > -20 && hs.x < w + 20 && hs.y > -20 && hs.y < h + 20; }
+    }
+    if (ok && !hs.vis) { hs.el.style.transitionDelay = hs.path.style.transitionDelay = (performance.now() - hsStagger < 400 ? vis.length * 0.045 : 0) + 's'; }
+    if (ok) { hs.side = hs.x < cx ? -1 : 1; vis.push(hs); }
+    hs.vis = ok;
+    hs.el.classList.toggle('on', ok); hs.path.classList.toggle('on', ok);
+    hs.el.classList.toggle('sel', selected === hs.id); hs.path.classList.toggle('sel', selected === hs.id);
+  }
+  // label layout: greedy, collision-free placement (keeps the previous slot when possible)
+  const off = isSmall() ? 24 : 38, LH = isSmall() ? 23 : 26;
+  const placed = [];
+  const blockers = [];
+  for (const id of ['panel', 'card', 'toast']) { const el = document.getElementById(id); if (el && (id === 'panel' || el.classList.contains('on'))) { const r = el.getBoundingClientRect(); blockers.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]); } }
+  const hit = (r) => r[0] < 6 || r[2] > w - 6 || r[1] < 6 || r[3] > h - 6 || blockers.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]) || placed.some((q) => r[0] < q[2] + 4 && r[2] + 4 > q[0] && r[1] < q[3] + 3 && r[3] + 3 > q[1]);
+  vis.sort((p, q) => PRIORITY.indexOf(p.id) - PRIORITY.indexOf(q.id));
+  for (const v of vis) {
+    if (!v.wid) v.wid = v.lbl.offsetWidth || 120;
+    const s = v.side, W2 = v.wid;
+    const cands = [[s, -0.5], [-s, -0.5], [s, -1.5], [s, 0.5], [-s, -1.5], [-s, 0.5], [s, -2.5], [s, 1.5], [-s, -2.5], [-s, 1.5]];
+    let order = cands; if (v.slot != null && v.slot < cands.length) order = [cands[v.slot], ...cands];
+    let best = null;
+    for (const c of order) {
+      const L = c[0] > 0 ? v.x + off : v.x - off - W2, T = v.y + c[1] * LH - LH / 2 + 2;
+      const r = [L, T, L + W2, T + LH - 4];
+      if (!hit(r)) { best = { r, c }; break; }
+    }
+    if (!best) { v.lbl.style.opacity = '0'; v.path.style.opacity = '0'; v.slot = null; continue; }
+    v.slot = cands.findIndex((c) => c[0] === best.c[0] && c[1] === best.c[1]);
+    v.lbl.style.opacity = ''; v.path.style.opacity = '';
+    placed.push(best.r);
+    const [L, T] = best.r, ly = T + (LH - 4) / 2;
+    v.el.style.transform = `translate(${v.x.toFixed(1)}px, ${v.y.toFixed(1)}px)`;
+    v.lbl.style.left = (L - v.x).toFixed(1) + 'px'; v.lbl.style.right = 'auto';
+    v.lbl.style.top = (T - v.y).toFixed(1) + 'px';
+    const end = best.c[0] > 0 ? L : L + W2;
+    const ex = v.x + Math.sign(best.c[0]) * Math.min(12, Math.abs(end - v.x) * 0.5);
+    v.path.setAttribute('d', `M${v.x.toFixed(1)},${v.y.toFixed(1)} L${ex.toFixed(1)},${ly.toFixed(1)} L${end.toFixed(1)},${ly.toFixed(1)}`);
+  }
+}
+
+/* ==========================================================================
+   13. Selection, highlight, info card, tags
+   ========================================================================== */
+let mode = 'view', selected = null;
+const HI = { amt: 0, target: 0, dim: 0, dimT: 0, color: new THREE.Color(1.0, 0.74, 0.36) };
+const GOLD = new THREE.Color(1.0, 0.74, 0.36), GREEN = new THREE.Color(0.25, 1.0, 0.55), RED = new THREE.Color(1.0, 0.16, 0.16);
+let hiTimer = 0;
+function highlight(id, color = GOLD, { dim = 0, ms = 0 } = {}) {
+  clearTimeout(hiTimer);
+  U.uSel.value = id; U.uHiColor.value.copy(color); HI.target = 1; HI.dimT = dim;
+  if (ms) hiTimer = setTimeout(() => { HI.target = 0; HI.dimT = 0; }, ms);
+}
+function clearHighlight() { clearTimeout(hiTimer); HI.target = 0; HI.dimT = 0; }
+function hover(id, on) { if (on) highlight(id, GOLD, { dim: 0.25 }); else clearHighlight(); }
+
+const card = document.getElementById('card');
+function selectPart(id, fly = true) {
+  selected = id;
+  const p = PARTS[id], c = CAT[p.cat];
+  document.getElementById('cardCat').textContent = c[0];
+  const dot = document.getElementById('cardDot'); dot.style.background = c[1]; dot.style.boxShadow = `0 0 10px ${c[1]}`;
+  document.getElementById('cardName').textContent = p.name;
+  document.getElementById('cardLat').textContent = p.lat;
+  document.getElementById('cardText').textContent = p.text;
+  const list = tourList(), i = list.indexOf(id);
+  document.getElementById('cardCount').textContent = i >= 0 ? `${i + 1} / ${list.length}` : '';
+  card.classList.remove('on'); void card.offsetWidth; card.classList.add('on');
+  document.body.classList.add('card-open');
+  highlight(id, GOLD, { dim: 0.6 });
+  if (fly) flyToPart(id);
+  homeBtn.classList.add('on');
+  updateAutoRotate();
+}
+function closeCard(goHome = true) {
+  selected = null; card.classList.remove('on'); document.body.classList.remove('card-open');
+  clearHighlight(); if (goHome) flyHome(); updateAutoRotate();
+}
+function stepCard(d) {
+  const list = tourList(); let i = list.indexOf(selected);
+  i = (i + d + list.length) % list.length; selectPart(list[i]);
+}
+document.getElementById('cardX').addEventListener('click', () => closeCard());
+document.getElementById('cardNext').addEventListener('click', () => stepCard(1));
+document.getElementById('cardPrev').addEventListener('click', () => stepCard(-1));
+
+const tagEl = document.getElementById('tag'), tagPing = document.getElementById('tagPing');
+let tagTimer = 0;
+function showTag(id, x, y) {
+  document.getElementById('tagName').textContent = PARTS[id].name;
+  document.getElementById('tagLat').textContent = PARTS[id].lat;
+  tagEl.style.left = x + 'px'; tagEl.style.top = y + 'px';
+  tagPing.style.left = x + 'px'; tagPing.style.top = y + 'px';
+  tagPing.classList.remove('go'); void tagPing.offsetWidth; tagPing.classList.add('go');
+  tagEl.classList.remove('on'); void tagEl.offsetWidth; tagEl.classList.add('on');
+  highlight(id, GOLD, { dim: 0.25, ms: 2200 });
+  clearTimeout(tagTimer); tagTimer = setTimeout(() => tagEl.classList.remove('on'), 2600);
+}
+const toastEl = document.getElementById('toast'); let toastTimer = 0;
+function showToast(text, ms = 2200) { toastEl.textContent = text; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms); }
+
+const homeBtn = document.getElementById('home');
+homeBtn.addEventListener('click', () => { if (selected != null) closeCard(); else flyHome(); homeBtn.classList.remove('on'); });
+
+/* ---------- "tap to look inside" bubble ---------- */
+const peekEl = document.getElementById('peek');
+const peek = { ready: false, hide: false };
+try { if (localStorage.getItem('heart3d.cut')) peek.hide = true; } catch (e) {}
+document.getElementById('peekRing').addEventListener('click', () => setSection(true));
+document.getElementById('peekBub').addEventListener('click', () => setSection(true));
+function updatePeek() {
+  const show = peek.ready && !peek.hide && mode === 'view' && cut.target === 0 && !fly.on && H;
+  if (show) {
+    const a = H.anchors[2];
+    beatJS(a.p, _v); heart.localToWorld(_v);
+    _n.set(...a.n).transformDirection(heart.matrixWorld);
+    const facing = _n.dot(camera.position.clone().sub(_v).normalize()) > 0.2;
+    _v.project(camera);
+    peekEl.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+    peekEl.classList.toggle('on', facing);
+  } else peekEl.classList.remove('on');
+}
+
+/* ==========================================================================
+   14. Picking (tap on the heart)
+   ========================================================================== */
+const raycaster = new THREE.Raycaster();
+function pick(clientX, clientY) {
+  if (!M.body) return null;
+  const r = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  heart.updateMatrixWorld();
+  const targets = [M.arteries, M.veins];
+  if (cut.p < 1) targets.push(M.body);
+  if (SECTION && cut.p > 0) { targets.push(SECTION.mesh); SECTION.valves.forEach((v) => targets.push(v.mesh, v.ring)); }
+  const hits = raycaster.intersectObjects(targets, false);
+  for (const h of hits) {
+    const o = h.object;
+    const isSec = SECTION && (o === SECTION.mesh || SECTION.valves.some((v) => v.mesh === o || v.ring === o));
+    if (!isSec) {
+      const lp = heart.worldToLocal(h.point.clone());
+      const side = lp.dot(CUTN) - U.uCutD.value;
+      if (side > U.uCut.value) continue;
+      if (o === M.body && U.uSecOn.value > 0.5 && side < 0) continue;
+    }
+    const pa = o.geometry.attributes.aPart;
+    const id = pa ? Math.round(pa.getX(h.face.a)) : 0;
+    if (PARTS[id]) return { id, point: h.point };
+  }
+  return null;
+}
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
+  if (moved > 7 || dt > 500) return;
+  const hit = pick(e.clientX, e.clientY);
+  if (mode === 'quiz') { if (hit) Quiz.answer(hit.id, hit.point); return; }
+  if (!hit) { if (mode === 'anat' && selected != null) closeCard(); return; }
+  if (mode === 'anat') selectPart(hit.id, true);
+  else showTag(hit.id, e.clientX, e.clientY);
+});
+
+/* ==========================================================================
+   15. Quiz
+   ========================================================================== */
+const fx = document.getElementById('fx'), fxc = fx.getContext('2d');
+const confetti = [];
+function burstConfetti() {
+  const w = innerWidth, cols = ['#ff2d46', '#ffc56b', '#46f0a0', '#3d63ff', '#ffffff', '#ff7a4d'];
+  for (let i = 0; i < 160; i++) confetti.push({ x: w / 2 + (Math.random() - 0.5) * 120, y: innerHeight * 0.32, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 12, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, s: 4 + Math.random() * 6, c: cols[(Math.random() * cols.length) | 0], life: 1 });
+}
+function drawConfetti(dt) {
+  if (!confetti.length) return;
+  const d = Math.min(2, devicePixelRatio || 1);
+  if (fx.width !== innerWidth * d) { fx.width = innerWidth * d; fx.height = innerHeight * d; }
+  fxc.setTransform(d, 0, 0, d, 0, 0); fxc.clearRect(0, 0, innerWidth, innerHeight);
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const p = confetti[i];
+    p.vy += 26 * dt; p.vx *= 0.99; p.x += p.vx * dt * 60 * 0.5; p.y += p.vy * dt * 60 * 0.5; p.r += p.vr; p.life -= dt * 0.38;
+    if (p.life <= 0 || p.y > innerHeight + 20) { confetti.splice(i, 1); continue; }
+    fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.r); fxc.globalAlpha = Math.min(1, p.life * 2);
+    fxc.fillStyle = p.c; fxc.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); fxc.restore();
+  }
+  if (!confetti.length) fxc.clearRect(0, 0, innerWidth, innerHeight);
+}
+// 3D sparkle burst at the tapped point
+const SPK_N = 90;
+const spkGeo = new THREE.BufferGeometry();
+spkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPK_N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+const spkMat = new THREE.PointsMaterial({ size: 0.05, color: 0x66ffaa, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
+const sparks = new THREE.Points(spkGeo, spkMat); sparks.frustumCulled = false; scene.add(sparks);
+const spk = { t: 1, o: new THREE.Vector3(), v: Array.from({ length: SPK_N }, () => new THREE.Vector3()) };
+function burstSparks(p, color) {
+  spk.t = 0; spk.o.copy(p); spkMat.color.copy(color);
+  for (const v of spk.v) v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(0.6 + Math.random() * 1.2);
+}
+function updateSparks(dt) {
+  if (spk.t >= 1) { spkMat.opacity = 0; return; }
+  spk.t = Math.min(1, spk.t + dt / 0.9);
+  const a = spkGeo.attributes.position.array, e = easeOut(spk.t);
+  spk.v.forEach((v, i) => { a[i * 3] = spk.o.x + v.x * e * 0.5; a[i * 3 + 1] = spk.o.y + v.y * e * 0.5 - spk.t * spk.t * 0.15; a[i * 3 + 2] = spk.o.z + v.z * e * 0.5; });
+  spkGeo.attributes.position.needsUpdate = true;
+  spkMat.opacity = 1 - spk.t; spkMat.size = 0.06 * (1 - spk.t * 0.6);
+}
+
+const qEl = document.getElementById('quiz');
+const Q = (id) => document.getElementById(id);
+const Quiz = {
+  qs: [], i: 0, score: 0, lock: false, hinted: false, n: 8,
+  start() {
+    const pool = [...QUIZ_OUTER];
+    if (cut.p === 1) { pool.splice(0, pool.length, ...QUIZ_OUTER.filter((id) => sideOf(id) < 0), ...INNER_TOUR); }
+    for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    this.qs = pool.slice(0, this.n); this.i = 0; this.score = 0; this.lock = false;
+    qEl.classList.remove('done'); qEl.classList.add('on'); document.body.classList.add('card-open');
+    Q('qScore').textContent = '★ 0'; Q('qOf').textContent = ` / ${this.qs.length}`;
+    this.render();
+  },
+  render() {
+    this.hinted = false; this.lock = false;
+    Q('qNum').textContent = `Вопрос ${this.i + 1} из ${this.qs.length}`;
+    Q('qBar').style.width = (this.i / this.qs.length * 100) + '%';
+    const t = Q('qTarget'); t.textContent = PARTS[this.qs[this.i]].name; t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap');
+    Q('qFb').textContent = 'Покрути сердце и нажми на нужную часть'; Q('qFb').className = 'fb';
+    Q('qSkip').textContent = 'Пропустить';
+  },
+  answer(id, point) {
+    if (this.lock || !qEl.classList.contains('on') || qEl.classList.contains('done')) return;
+    const target = this.qs[this.i];
+    this.lock = true;
+    if (id === target) {
+      if (!this.hinted) this.score++;
+      Q('qScore').textContent = '★ ' + this.score;
+      const sc = Q('qScore'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
+      Q('qFb').textContent = this.hinted ? 'Верно! (с подсказкой)' : 'Верно! +1'; Q('qFb').className = 'fb ok';
+      qEl.classList.add('glow'); setTimeout(() => qEl.classList.remove('glow'), 900);
+      highlight(id, GREEN, { dim: 0.35, ms: 1200 });
+      burstSparks(point, GREEN);
+      setTimeout(() => this.next(), 1350);
+    } else {
+      Q('qFb').textContent = `Это — ${PARTS[id].name}. Правильный ответ подсвечен`; Q('qFb').className = 'fb bad';
+      qEl.classList.remove('shake'); void qEl.offsetWidth; qEl.classList.add('shake');
+      highlight(id, RED, { dim: 0.3 });
+      burstSparks(point, RED);
+      setTimeout(() => { highlight(target, GOLD, { dim: 0.55 }); flyToPart(target, 1.1); }, 650);
+      Q('qSkip').textContent = 'Дальше';
+      this.lock = 'wait';
+    }
+  },
+  next() {
+    clearHighlight();
+    this.i++;
+    if (this.i >= this.qs.length) return this.finish();
+    this.render();
+  },
+  hint() {
+    if (this.lock === true) return;
+    this.hinted = true;
+    const id = this.qs[this.i];
+    highlight(id, GOLD, { dim: 0.45, ms: 1600 }); flyToPart(id, 1.0);
+    Q('qFb').textContent = 'Смотри, где мигает. Теперь нажми на неё'; Q('qFb').className = 'fb';
+  },
+  finish() {
+    Q('qBar').style.width = '100%';
+    qEl.classList.add('done');
+    const n = this.qs.length, s = this.score, ratio = s / n;
+    Q('qTitle').textContent = ratio === 1 ? 'Кардиохирург!' : ratio >= 0.75 ? 'Отлично!' : ratio >= 0.5 ? 'Неплохо!' : 'Есть куда расти';
+    Q('qSub').textContent = ratio === 1 ? 'Ни одной ошибки — ты знаешь сердце наизусть' : ratio >= 0.5 ? 'Загляни в режим «Анатомия» и попробуй снова' : 'Режим «Анатомия» поможет запомнить все части';
+    const ring = Q('qRing'); ring.style.transition = 'none'; ring.style.strokeDashoffset = 339.3; void ring.offsetWidth;
+    ring.style.transition = ''; ring.style.strokeDashoffset = 339.3 * (1 - ratio);
+    const fin = Q('qFinal'); const t0 = performance.now();
+    const tickN = () => { const k = Math.min(1, (performance.now() - t0) / 1400); fin.textContent = Math.round(easeOut(k) * s); if (k < 1) requestAnimationFrame(tickN); };
+    tickN();
+    if (ratio >= 0.5) setTimeout(burstConfetti, 500);
+    flyHome();
+  },
+  stop() { qEl.classList.remove('on', 'done'); clearHighlight(); document.body.classList.remove('card-open'); },
+};
+Q('qHint').addEventListener('click', () => Quiz.hint());
+Q('qSkip').addEventListener('click', () => { if (Quiz.lock === true) return; Quiz.next(); });
+Q('qExit').addEventListener('click', () => setMode('view'));
+Q('qAgain').addEventListener('click', () => Quiz.start());
+Q('qDone').addEventListener('click', () => setMode('view'));
+
+/* ==========================================================================
+   16. Modes + panel
+   ========================================================================== */
+const chips = [...document.querySelectorAll('.chip[data-mode]')];
+const cutBtn = document.getElementById('cutBtn');
+function setMode(m) {
+  if (mode === 'quiz' && m !== 'quiz') Quiz.stop();
+  if (mode === 'anat' && m !== 'anat') { if (selected != null) closeCard(false); }
+  mode = m;
+  chips.forEach((c) => c.classList.toggle('on', c.dataset.mode === m));
+  tagEl.classList.remove('on');
+  if (m === 'anat') { refreshHotspots(); showToast(isSmall() ? 'Нажми на метку или на часть сердца' : 'Нажми на метку или на любую часть сердца — покажу, что это', 2600); }
+  if (m === 'quiz') { Quiz.start(); flyHome(); }
+  if (m === 'view') { clearHighlight(); flyHome(); homeBtn.classList.remove('on'); }
+  updateAutoRotate();
+}
+chips.forEach((c) => c.addEventListener('click', () => setMode(c.dataset.mode)));
+cutBtn.addEventListener('click', () => setSection(cut.target === 0));
+
+/* ==========================================================================
+   17. Heartbeat sound — quiet, low, like through a stethoscope
+   ========================================================================== */
+const Sound = {
+  ctx: null, on: false, master: null, bus: null, noise: null,
+  init() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    const ctx = this.ctx = new AC();
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; lp.Q.value = 0.6;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.15;
+    this.master = ctx.createGain(); this.master.gain.value = 0;
+    lp.connect(comp); comp.connect(this.master); this.master.connect(ctx.destination);
+    this.bus = lp;
+    const len = Math.floor(ctx.sampleRate * 0.25), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { last = last * 0.92 + (Math.random() * 2 - 1) * 0.08; d[i] = last * 4; }
+    this.noise = b;
+    return true;
+  },
+  thump(t, f0, f1, dur, amp) {
+    const ctx = this.ctx;
+    for (const [mul, a] of [[1, 1], [2, 0.32]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f0 * mul, t); o.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp * a, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + dur + 0.05);
+    }
+    const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+    n.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = 95; bp.Q.value = 0.9;
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(amp * 0.55, t + 0.008); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.55);
+    n.connect(bp); bp.connect(ng); ng.connect(this.bus); n.start(t); n.stop(t + dur);
+  },
+  lub(t) { this.thump(t, 64, 40, 0.17, 0.8); this.thump(t + 0.028, 72, 46, 0.11, 0.3); },
+  dub(t) { this.thump(t, 92, 58, 0.11, 0.5); },
+  async toggle() {
+    if (!this.ctx && !this.init()) { showToast('Звук не поддерживается этим браузером'); return; }
+    this.on = !this.on;
+    if (this.ctx.state !== 'running') await this.ctx.resume();
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setTargetAtTime(this.on ? 0.55 : 0, now, 0.08);
+    sndBtn.classList.toggle('on', this.on); sndBtn.setAttribute('aria-pressed', String(this.on));
+    if (this.on) showToast('Звук включён. В наушниках слышно лучше всего', 2000);
+  },
+};
+const sndBtn = document.getElementById('snd');
+sndBtn.addEventListener('click', () => Sound.toggle());
+
+/* ==========================================================================
+   18. Post-processing: bloom + cinematic grade (vignette, grain, fringe)
    ========================================================================== */
 const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt);
@@ -1371,21 +2747,20 @@ const grade = new ShaderPass({
 });
 composer.addPass(grade);
 
+
+
 /* ==========================================================================
-   8. Cardiac cycle, UI, loop
+   19. Cardiac cycle, UI, main loop
    ========================================================================== */
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-const easeInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 const gauss = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
 function cycle(ph) {
-  // atrial systole (first, gentle) → ventricular systole (strong) → relaxation with elastic rebound
   const atr = ph < 0.17 ? Math.sin(Math.PI * ph / 0.17) ** 2 : 0;
   let ven = 0;
   if (ph >= 0.14 && ph < 0.30) ven = easeOut((ph - 0.14) / 0.16);
   else if (ph >= 0.30 && ph < 0.36) ven = 1;
   else if (ph >= 0.36 && ph < 0.58) ven = 1 - easeInOut((ph - 0.36) / 0.22);
   if (ph >= 0.56 && ph < 0.82) ven -= 0.09 * Math.sin(Math.PI * (ph - 0.56) / 0.26);
-  const kick = gauss(ph, 0.155, 0.02) + 0.7 * gauss(ph, 0.43, 0.02); // "lub" + "dub"
+  const kick = gauss(ph, 0.155, 0.02) + 0.7 * gauss(ph, 0.43, 0.02);
   return { atr, ven, kick };
 }
 const ecgWave = (p) => 0.13 * gauss(p, 0.075, 0.024) - 0.12 * gauss(p, 0.150, 0.006) + 1.0 * gauss(p, 0.165, 0.0075) - 0.26 * gauss(p, 0.182, 0.007) + 0.3 * gauss(p, 0.43, 0.042);
@@ -1406,23 +2781,21 @@ ui.toggle.addEventListener('click', () => {
   ui.txt.textContent = state.running ? 'Пауза' : 'Старт';
   ui.icoP.style.display = state.running ? '' : 'none'; ui.icoS.style.display = state.running ? 'none' : '';
   ui.toggle.setAttribute('aria-pressed', String(!state.running));
-  if (!state.running) controls.autoRotate = false; else if (!userBusy) controls.autoRotate = true;
+  updateAutoRotate();
 });
 paintRange(ui.bpm); paintRange(ui.glow);
 
 let userBusy = false, idleTimer = 0;
-controls.addEventListener('start', () => { userBusy = true; controls.autoRotate = false; clearTimeout(idleTimer); ui.hint.classList.add('gone'); });
-controls.addEventListener('end', () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { userBusy = false; if (state.running) controls.autoRotate = true; }, 5000); });
+function updateAutoRotate() { controls.autoRotate = state.running && !userBusy && mode === 'view' && cut.target === 0 && selected == null && !fly.on; }
+controls.addEventListener('start', () => { userBusy = true; fly.on = false; clearTimeout(idleTimer); ui.hint.classList.add('gone'); updateAutoRotate(); if (mode !== 'view' || cut.target) homeBtn.classList.add('on'); });
+controls.addEventListener('end', () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { userBusy = false; updateAutoRotate(); }, 5000); });
 
 // ECG mini-monitor
 const ecgCtx = ui.ecg.getContext('2d');
 const ecgBuf = new Float32Array(240); let ecgHead = 0, ecgAcc = 0;
 function sizeEcg() { const r = ui.ecg.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); ui.ecg.width = Math.max(10, r.width * d); ui.ecg.height = Math.max(10, r.height * d); }
 function drawEcg(dt) {
-  if (state.running) {
-    ecgAcc += dt * 70;
-    while (ecgAcc >= 1) { ecgAcc -= 1; ecgBuf[ecgHead] = ecgWave(state.phase); ecgHead = (ecgHead + 1) % ecgBuf.length; }
-  }
+  if (state.running) { ecgAcc += dt * 70; while (ecgAcc >= 1) { ecgAcc -= 1; ecgBuf[ecgHead] = ecgWave(state.phase); ecgHead = (ecgHead + 1) % ecgBuf.length; } }
   const w = ui.ecg.width, h = ui.ecg.height, n = ecgBuf.length;
   ecgCtx.clearRect(0, 0, w, h);
   ecgCtx.lineWidth = Math.max(1.2, h / 30); ecgCtx.lineJoin = 'round';
@@ -1439,10 +2812,12 @@ function frame() {
   camera.aspect = a;
   const panel = document.getElementById('panel');
   const portrait = isSmall() && a < 0.9;
-  const topRes = portrait ? 96 : 0, botRes = portrait ? panel.offsetHeight + 22 : 0;
+  const topRes = portrait ? 96 : 0, botRes = portrait ? panel.offsetHeight + 18 : 0;
+  document.documentElement.style.setProperty('--panelH', panel.offsetHeight + 'px');
   const availH = Math.max(120, h - topRes - botRes);
   const vh = THREE.MathUtils.degToRad(camera.fov) / 2, hh = Math.atan(Math.tan(vh) * a);
   const dist = Math.max((1.7 / Math.tan(vh)) * (h / availH), 1.1 / Math.tan(hh)) * 1.04;
+  homeDistance = dist;
   if (!frame.done) { camera.position.set(0.9, 0.35, dist).normalize().multiplyScalar(dist); frame.done = true; }
   controls.maxDistance = Math.max(15, dist * 1.8);
   const lift = (botRes - topRes) / 2;
@@ -1452,41 +2827,63 @@ function frame() {
   composer.setPixelRatio(DPR()); composer.setSize(w, h);
   bgMat.uniforms.uRes.value.set(w, h); grade.uniforms.uRes.value.set(w, h);
   particles.material.uniforms.uPR.value = renderer.getPixelRatio();
+  if (SECTION) SECTION.blood.mat.uniforms.uScale.value = (h * renderer.getPixelRatio() / 2) / Math.tan(vh);
   sizeEcg();
 }
 addEventListener('resize', frame);
 frame();
 
 const clock = new THREE.Clock();
+let lastPhase = state.phase;
+function crossed(a, b, x) { return a <= b ? (a < x && x <= b) : (a < x || x <= b); }
 function step(dt) {
   if (state.running) { state.time += dt; state.phase = (state.phase + dt * state.bpm / 60) % 1; U.uFlowT.value += dt * (0.22 + 0.3 * state.bpm / 60); }
+  if (Sound.on && state.running && Sound.ctx) {
+    const t = Sound.ctx.currentTime + 0.02;
+    if (crossed(lastPhase, state.phase, 0.155)) Sound.lub(t);
+    if (crossed(lastPhase, state.phase, 0.43)) Sound.dub(t);
+  }
+  lastPhase = state.phase;
   const c = cycle(state.phase);
   U.uVent.value = c.ven; U.uAtr.value = c.atr; U.uKick.value = c.kick;
   U.uWaveFront.value = ((state.phase - 0.15 + 1) % 1) * 5.2;
   U.uVenPulse.value = 0.45 * gauss(state.phase, 0.66, 0.09) + 0.3 * gauss(state.phase, 0.04, 0.05) + 0.3 * gauss(state.phase, 1.04, 0.05);
   U.uTime.value = state.time;
+  U.uClock.value += dt;
   bgMat.uniforms.uPulse.value = 0.6 * c.ven + 0.6 * c.kick;
   const b = heart.userData.base;
   if (b) {
-    const t = state.time;
-    heart.position.y = b.y + Math.sin(t * 0.62) * 0.055;
-    heart.rotation.x = b.rx + Math.sin(t * 0.41) * 0.035 - c.ven * 0.012;
-    heart.rotation.y = b.ry + Math.sin(t * 0.23) * 0.05;
-    heart.rotation.z = b.rz + Math.sin(t * 0.33) * 0.025 + c.kick * 0.006;
+    const t = state.time, calm = cut.p > 0 || selected != null || mode === 'quiz' ? 0.35 : 1;
+    heart.position.y = b.y + Math.sin(t * 0.62) * 0.055 * calm;
+    heart.rotation.x = b.rx + (Math.sin(t * 0.41) * 0.035 - c.ven * 0.012) * calm;
+    heart.rotation.y = b.ry + Math.sin(t * 0.23) * 0.05 * calm;
+    heart.rotation.z = b.rz + (Math.sin(t * 0.33) * 0.025 + c.kick * 0.006) * calm;
     heart.scale.setScalar(1 + c.kick * 0.008 + c.atr * 0.004);
   }
+  // highlight easing
+  HI.amt += (HI.target - HI.amt) * Math.min(1, dt * 7); HI.dim += (HI.dimT - HI.dim) * Math.min(1, dt * 5);
+  U.uHiAmt.value = HI.amt; U.uDim.value = HI.dim;
+  if (HI.amt < 0.01 && HI.target === 0) U.uSel.value = -10;
   ui.dot.style.transform = `scale(${1 + c.kick * 0.9})`; ui.dot.style.opacity = 0.45 + 0.55 * Math.min(1, c.kick + c.ven * 0.4);
-  if (!state.running) controls.autoRotate = false;
+  updateCut(dt);
+  updateSectionObjects(dt);
+  updateFly(dt);
+  updateAutoRotate();
   controls.update(dt);
   camera.updateMatrixWorld(); heart.updateMatrixWorld();
   tmpM4.multiplyMatrices(camera.matrixWorldInverse, heart.matrixWorld);
   U.uNMat.value.getNormalMatrix(tmpM4);
+  updateSparks(dt);
   composer.render(dt);
+  updateHotspots();
+  updatePeek();
   drawEcg(dt);
+  drawConfetti(dt);
 }
 
 function loop() { requestAnimationFrame(loop); if (window.__manual) return; step(Math.min(clock.getDelta(), 0.05)); }
 loop();
+if (!peek.hide) cutBtn.classList.add('nudge');
 init().catch((e) => { console.error(e); const el = document.getElementById('err'); el.style.display = 'grid'; el.textContent = 'Ошибка инициализации: ' + e.message; });
 </script>
 </body>
