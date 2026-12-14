@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#050103">
+<title>Cor — интерактивное 3D-сердце</title>
+<meta name="description" content="Interactive beating 3D anatomical heart: wet living tissue, coronary arteries and veins, pulse wave, 360° orbit. Single HTML file, Three.js.">
+<meta property="og:title" content="Heart 3D — interactive anatomical heart">
+<meta property="og:description" content="A beating, wet, glowing anatomical heart in real time. One HTML file, Three.js.">
+<meta property="og:image" content="https://gor-grigoryan177.github.io/heart-3d/preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --glass: rgba(22, 6, 10, 0.42);
+    --line: rgba(255, 190, 190, 0.10);
+    --text: #f6e9ea;
+    --muted: rgba(246, 225, 228, 0.56);
+    --accent: #ff2d46;
+    --accent2: #ff7a4d;
+    --vein: #3d63ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #040103; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+  /* ---------- brand ---------- */
+  .brand { position: fixed; top: max(22px, env(safe-area-inset-top)); left: 26px; pointer-events: none; z-index: 3;
+    opacity: 0; transform: translateY(-6px); transition: opacity 1.4s ease .3s, transform 1.4s ease .3s; }
+  .ready .brand { opacity: 1; transform: none; }
+  .brand .eyebrow { font-size: 10.5px; letter-spacing: .34em; text-transform: uppercase; color: var(--muted); }
+  .brand h1 { font-weight: 300; font-size: 26px; letter-spacing: .02em; margin-top: 6px; }
+  .brand h1 b { font-weight: 650; background: linear-gradient(90deg, #ff4a5e, #ff9a6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .legend { display: flex; gap: 14px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+
+  .hint { position: fixed; top: max(26px, env(safe-area-inset-top)); right: 26px; z-index: 3; font-size: 11.5px; color: var(--muted);
+    letter-spacing: .04em; pointer-events: none; text-align: right; line-height: 1.6; opacity: 0; transition: opacity 1.2s ease; }
+  .ready .hint { opacity: 1; }
+  .hint.gone { opacity: 0 !important; }
+
+  /* ---------- control panel ---------- */
+  #panel { position: fixed; z-index: 4; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); width: 330px;
+    padding: 16px 18px 14px; border-radius: 20px; background: var(--glass);
+    border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    opacity: 0; transform: translateY(14px); transition: opacity 1s ease .5s, transform 1s cubic-bezier(.2,.8,.2,1) .5s; }
+  .ready #panel { opacity: 1; transform: none; }
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .bpm { min-width: 62px; line-height: 1; }
+  .bpm b { font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .bpm small { display: block; font-size: 9.5px; letter-spacing: .28em; color: var(--muted); margin-top: 5px; }
+  .bpm .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: 6px;
+    box-shadow: 0 0 10px var(--accent); transition: transform .08s ease, opacity .2s; }
+  #ecg { flex: 1; height: 40px; width: 100%; min-width: 0; }
+  #toggle { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 12px; border-radius: 12px;
+    border: 1px solid rgba(255,120,130,.28); background: linear-gradient(180deg, rgba(255,60,80,.22), rgba(255,40,60,.10));
+    color: var(--text); font: inherit; font-size: 13px; font-weight: 550; letter-spacing: .01em; cursor: pointer;
+    transition: background .2s, border-color .2s, transform .1s; }
+  #toggle:hover { background: linear-gradient(180deg, rgba(255,70,90,.34), rgba(255,40,60,.16)); border-color: rgba(255,140,150,.5); }
+  #toggle:active { transform: scale(.96); }
+  #toggle svg { width: 14px; height: 14px; fill: currentColor; }
+  .ctl { display: block; padding: 8px 0 6px; }
+  .ctl .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 9px; }
+  .ctl .top span:first-child { color: rgba(246,233,234,.86); }
+  .ctl .val { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; touch-action: pan-x; }
+  input[type=range]:focus { outline: none; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--c1) 0%, var(--c2) var(--p), rgba(255,255,255,.12) var(--p)); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); }
+  input[type=range]::-moz-range-progress { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; margin-top: -7px;
+    background: #fff; border: 0; box-shadow: 0 0 0 4px rgba(255,60,80,.22), 0 0 16px var(--c2); transition: transform .15s; }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 0;
+    box-shadow: 0 0 0 4px rgba(255,60,80,.22), 0 0 16px var(--c2); }
+  #bpm { --c1: #ff7a4d; --c2: #ff2d46; }
+  #glow { --c1: #3d63ff; --c2: #ff2d46; }
+
+  /* ---------- loader ---------- */
+  #loader { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none;
+    transition: opacity 1.2s ease; }
+  .ready #loader { opacity: 0; }
+  .ld { text-align: center; }
+  .ld .ring { width: 54px; height: 54px; margin: 0 auto 20px; border-radius: 50%; position: relative; }
+  .ld .ring::before, .ld .ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255,60,80,.6);
+    animation: ping 1.1s cubic-bezier(.2,.6,.3,1) infinite; }
+  .ld .ring::after { animation-delay: .28s; }
+  .ld .core { position: absolute; inset: 20px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 24px var(--accent); animation: beat 1.1s infinite; }
+  @keyframes ping { 0% { transform: scale(.4); opacity: 1 } 100% { transform: scale(1.5); opacity: 0 } }
+  @keyframes beat { 0%,100% { transform: scale(1) } 12% { transform: scale(1.35) } 24% { transform: scale(1) } 36% { transform: scale(1.2) } }
+  .ld p { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+  .ld .bar { width: 180px; height: 2px; margin: 14px auto 0; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .ld .bar i { display: block; height: 100%; width: 4%; background: linear-gradient(90deg, #ff7a4d, #ff2d46); transition: width .35s ease; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; z-index: 20; padding: 30px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+  /* ---------- mobile ---------- */
+  @media (max-width: 640px) {
+    .brand { left: 18px; }
+    .brand h1 { font-size: 21px; }
+    .legend { gap: 10px; font-size: 10px; }
+    .hint { display: none; }
+    #panel { left: 12px; right: 12px; width: auto; bottom: max(12px, env(safe-area-inset-bottom)); padding: 12px 14px 10px; border-radius: 18px; }
+    .head { margin-bottom: 6px; }
+    .bpm b { font-size: 26px; }
+    .ctl { padding: 5px 0 3px; }
+    .ctl .top { margin-bottom: 6px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="brand">
+  <div class="eyebrow">Cor humanum · 3D</div>
+  <h1>Анатомия <b>сердца</b></h1>
+  <div class="legend"><span><i style="background:#ff2d46;box-shadow:0 0 8px #ff2d46"></i>Артерии</span><span><i style="background:#3d63ff;box-shadow:0 0 8px #3d63ff"></i>Вены</span></div>
+</div>
+<div class="hint" id="hint">Перетащите — вращение 360°<br>Колесо / щипок — масштаб</div>
+
+<div id="panel" role="group" aria-label="Панель управления">
+  <div class="head">
+    <div class="bpm"><b id="bpmBig">60</b><span class="dot" id="dot"></span><small>BPM</small></div>
+    <canvas id="ecg" aria-hidden="true"></canvas>
+    <button id="toggle" type="button" aria-pressed="false">
+      <svg id="icoPause" viewBox="0 0 16 16"><rect x="3" y="2" width="3.6" height="12" rx="1"/><rect x="9.4" y="2" width="3.6" height="12" rx="1"/></svg>
+      <svg id="icoPlay" viewBox="0 0 16 16" style="display:none"><path d="M4 2.2v11.6c0 .7.8 1.1 1.4.7l9-5.8c.5-.3.5-1.1 0-1.4l-9-5.8C4.8 1.1 4 1.5 4 2.2z"/></svg>
+      <span id="toggleTxt">Пауза</span>
+    </button>
+  </div>
+  <label class="ctl"><div class="top"><span>Скорость пульса (BPM)</span><span class="val" id="bpmVal">60</span></div>
+    <input type="range" id="bpm" min="30" max="160" step="1" value="60"></label>
+  <label class="ctl"><div class="top"><span>Яркость сосудов</span><span class="val" id="glowVal">100%</span></div>
+    <input type="range" id="glow" min="0" max="200" step="1" value="100"></label>
+</div>
+
+<div id="loader"><div class="ld"><div class="ring"><div class="core"></div></div><p id="ldTxt">Формирую анатомию</p><div class="bar"><i id="ldBar"></i></div></div></div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+/* ==========================================================================
+   1. Procedural anatomy generator (SDF → mesh → vessel network → droplets)
+   ========================================================================== */
+// ============================================================================
+//  Procedural anatomical heart generator (pure JS, no three.js dependency)
+//  SDF anatomy -> surface nets mesh -> coronary vessel network -> droplets
+// ============================================================================
+async function buildHeart(opts = {}) {
+  const tick = opts.tick || (async () => {});
+  const CELL = opts.cell || 0.016;
+  const T0 = performance.now();
+  const log = opts.log || (() => {});
+
+  // ---------------------------------------------------------------- utils
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rand = mulberry32(opts.seed || 20261214);
+  const rr = (a, b) => a + (b - a) * rand();
+  const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+  const v3 = (x, y, z) => [x, y, z];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = (a) => Math.hypot(a[0], a[1], a[2]);
+  const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+  // 3D value-noise (smooth) for organic irregularity
+  const PERM = new Uint8Array(512);
+  { const p = []; for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) PERM[i] = p[i & 255]; }
+  const GR = new Float32Array(256 * 3);
+  for (let i = 0; i < 256; i++) { const g = norm([rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1]); GR[i * 3] = g[0]; GR[i * 3 + 1] = g[1]; GR[i * 3 + 2] = g[2]; }
+  function gnoise(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = xf * xf * xf * (xf * (xf * 6 - 15) + 10), v = yf * yf * yf * (yf * (yf * 6 - 15) + 10), w = zf * zf * zf * (zf * (zf * 6 - 15) + 10);
+    let r = 0;
+    for (let c = 0; c < 8; c++) {
+      const dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
+      const h = PERM[PERM[PERM[(xi + dx) & 255] + ((yi + dy) & 255)] + ((zi + dz) & 255)] * 3;
+      const g = GR[h] * (xf - dx) + GR[h + 1] * (yf - dy) + GR[h + 2] * (zf - dz);
+      r += g * (dx ? u : 1 - u) * (dy ? v : 1 - v) * (dz ? w : 1 - w);
+    }
+    return r; // ~[-1,1]
+  }
+
+  // ------------------------------------------------------------ palette (linear)
+  const COL = {
+    lv:    [0.20, 0.0055, 0.012],   // deep crimson
+    rv:    [0.34, 0.010, 0.020],   // saturated scarlet
+    rvot:  [0.30, 0.009, 0.020],
+    atr:   [0.17, 0.005, 0.016],   // dark ruby
+    aur:   [0.24, 0.007, 0.024],   // ruby
+    aorta: [0.62, 0.022, 0.026],   // bright arterial red
+    pvein: [0.46, 0.016, 0.026],
+    blue:  [0.010, 0.022, 0.30],   // deep royal blue
+    lumen: [0.05, 0.003, 0.006],
+  };
+
+  // ------------------------------------------------------------ primitives
+  // attr: r,g,b, glowA, glowV, s, dir
+  const prims = [];
+  const ATTR_N = 7;
+  const MUSCLE = (c) => ({ c, ga: 0, gv: 0, dir: 0 });
+
+  function frameFromAxis(axis) {
+    const y = norm(axis);
+    let ref = Math.abs(y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    if (Math.abs(y[1]) < 0.9) ref = [0, 0, 1];
+    const x = norm(cross(ref, y));
+    const z = cross(x, y);
+    return [x, y, z];
+  }
+  function ellipsoid(c, r, axis, group, m, k, roll = 0) {
+    let [ex, ey, ez] = frameFromAxis(axis);
+    if (roll) { const cs = Math.cos(roll), sn = Math.sin(roll); const nx = add(mul(ex, cs), mul(ez, sn)); const nz = add(mul(ez, cs), mul(ex, -sn)); ex = nx; ez = nz; }
+    const R = Math.max(r[0], r[1], r[2]);
+    prims.push({ t: 0, c, r, ex, ey, ez, group, m, k, op: 0, bb: [c[0] - R, c[1] - R, c[2] - R, c[0] + R, c[1] + R, c[2] + R] });
+  }
+  function roundCone(a, b, r1, r2, group, m, k, s0 = 0) {
+    const bb = [Math.min(a[0] - r1, b[0] - r2), Math.min(a[1] - r1, b[1] - r2), Math.min(a[2] - r1, b[2] - r2),
+                Math.max(a[0] + r1, b[0] + r2), Math.max(a[1] + r1, b[1] + r2), Math.max(a[2] + r1, b[2] + r2)];
+    prims.push({ t: 1, a, b, r1, r2, group, m, k, op: 0, bb, s0, sl: len(sub(b, a)) });
+  }
+  function cylinder(a, b, r, group, m, k, op = 0, s0 = 0) {
+    const bb = [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.min(a[2], b[2]) - r,
+                Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, Math.max(a[2], b[2]) + r];
+    prims.push({ t: 2, a, b, r, group, m, k, op, bb, s0, sl: len(sub(b, a)) });
+  }
+  // vessel chain: pts = [[x,y,z,r],...]
+  function vessel(pts, m, opt = {}) {
+    const kJoin = opt.kJoin ?? 0.07;
+    let s = opt.s0 || 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i].slice(0, 3), b = pts[i + 1].slice(0, 3);
+      const last = i === pts.length - 2;
+      if (last && opt.cut) cylinder(a, b, pts[i + 1][3], opt.group || 'GV', m, 0.012, 0, s);
+      else roundCone(a, b, pts[i][3], pts[i + 1][3], opt.group || 'GV', m, i === 0 ? kJoin : 0.014, s);
+      s += len(sub(b, a));
+    }
+    if (opt.cut) {
+      const n = pts.length;
+      const e = pts[n - 1].slice(0, 3), dvec = norm(sub(e, pts[n - 2].slice(0, 3)));
+      const r = pts[n - 1][3];
+      const depth = Math.min(0.16, len(sub(e, pts[n - 2].slice(0, 3))) * 0.9);
+      cylinder(add(e, mul(dvec, -depth)), add(e, mul(dvec, 0.06)), r * (r > 0.1 ? 0.74 : 0.62), 'CUT', { c: COL.lumen, ga: 0, gv: 0, dir: 0 }, 0.012, 1);
+    }
+    return s;
+  }
+
+  // ---------------------------------------------------------- the anatomy
+  // Frame: +X viewer right (patient left), +Y up, +Z anterior (toward viewer)
+  const AXIS_C = [-0.05, 0.25, -0.05];
+  const APEX = [0.58, -0.98, 0.16];
+  const AXIS_U = norm(sub(APEX, AXIS_C));
+
+  // Ventricles --------------------------------------------------------
+  ellipsoid([0.27, -0.26, -0.06], [0.50, 0.70, 0.48], AXIS_U, 'LV', MUSCLE(COL.lv), 0.0);
+  roundCone([0.30, -0.35, 0.0], [0.56, -0.92, 0.14], 0.42, 0.11, 'LV', MUSCLE(COL.lv), 0.22);
+  ellipsoid([-0.10, -0.12, 0.20], [0.46, 0.58, 0.36], norm([0.36, -0.9, 0.18]), 'RV', MUSCLE(COL.rv), 0.20, 0.35);
+  ellipsoid([0.10, -0.42, 0.28], [0.30, 0.42, 0.22], norm([0.5, -0.85, 0.1]), 'RV', MUSCLE(COL.rv), 0.16);
+  // RV outflow tract (conus) rising to the pulmonary valve
+  roundCone([-0.02, 0.02, 0.30], [0.12, 0.44, 0.30], 0.29, 0.175, 'RV', MUSCLE(COL.rvot), 0.16);
+
+  // Atria ---------------------------------------------------------------
+  ellipsoid([-0.56, 0.30, 0.00], [0.33, 0.40, 0.33], [0.15, 1, 0.1], 'RA', MUSCLE(COL.atr), 0.16);
+  ellipsoid([0.10, 0.40, -0.44], [0.42, 0.27, 0.29], [0, 1, 0.2], 'LA', MUSCLE(COL.atr), 0.18);
+  // right auricle (appendage), ear-like lobe toward aortic root
+  ellipsoid([-0.36, 0.53, 0.26], [0.13, 0.22, 0.11], norm([0.9, 0.25, 0.35]), 'RA', MUSCLE(COL.aur), 0.08, 0.5);
+  ellipsoid([-0.22, 0.58, 0.32], [0.08, 0.12, 0.07], norm([0.8, 0.1, 0.5]), 'RA', MUSCLE(COL.aur), 0.06);
+  // left auricle peeking out next to the pulmonary trunk
+  ellipsoid([0.44, 0.44, 0.08], [0.12, 0.21, 0.10], norm([0.3, 0.1, 1.0]), 'LA', MUSCLE(COL.aur), 0.08, 0.6);
+  ellipsoid([0.50, 0.38, 0.22], [0.08, 0.10, 0.07], norm([0.6, -0.3, 0.8]), 'LA', MUSCLE(COL.aur), 0.06);
+
+  // Great vessels ---------------------------------------------------------
+  const ART = { c: COL.aorta, ga: 1, gv: 0, dir: 1 };
+  const PVN = { c: COL.pvein, ga: 1, gv: 0, dir: -1 };
+  const PA  = { c: COL.blue,  ga: 0, gv: 1, dir: 1 };
+  const VC  = { c: COL.blue,  ga: 0, gv: 1, dir: -1 };
+
+  const sArch = vessel([
+    [-0.02, 0.22, 0.02, 0.18], [-0.09, 0.58, 0.11, 0.195], [-0.12, 0.96, 0.07, 0.19],
+    [-0.05, 1.24, -0.08, 0.182], [0.13, 1.37, -0.27, 0.172], [0.32, 1.31, -0.48, 0.164],
+    [0.44, 1.08, -0.64, 0.156], [0.47, 0.80, -0.72, 0.15], [0.48, 0.52, -0.76, 0.148]
+  ], ART, { kJoin: 0.10, cut: true, s0: 0 });
+  // arch branches
+  vessel([[-0.03, 1.26, -0.10, 0.09], [-0.12, 1.55, -0.08, 0.085], [-0.20, 1.72, -0.06, 0.08], [-0.37, 1.86, -0.08, 0.06], [-0.56, 1.92, -0.10, 0.056]], ART, { kJoin: 0.05, cut: true, s0: 1.35 });
+  vessel([[-0.20, 1.70, -0.06, 0.06], [-0.22, 1.92, -0.04, 0.056], [-0.22, 2.08, -0.03, 0.054]], ART, { kJoin: 0.035, cut: true, s0: 1.75 });
+  vessel([[0.12, 1.36, -0.26, 0.066], [0.13, 1.70, -0.25, 0.062], [0.11, 2.00, -0.23, 0.058]], ART, { kJoin: 0.05, cut: true, s0: 1.5 });
+  vessel([[0.29, 1.32, -0.44, 0.072], [0.37, 1.62, -0.49, 0.068], [0.52, 1.84, -0.51, 0.062]], ART, { kJoin: 0.05, cut: true, s0: 1.65 });
+
+  // pulmonary trunk + arteries (deoxygenated -> blue)
+  vessel([[0.10, 0.38, 0.30, 0.17], [0.19, 0.70, 0.22, 0.175], [0.22, 0.90, 0.03, 0.168], [0.20, 0.96, -0.12, 0.155]], PA, { kJoin: 0.08, s0: 0 });
+  vessel([[0.22, 0.95, -0.12, 0.13], [0.42, 0.95, -0.2, 0.12], [0.63, 0.93, -0.27, 0.11], [0.84, 0.91, -0.32, 0.10]], PA, { kJoin: 0.05, cut: true, s0: 0.9 });
+  vessel([[0.18, 0.95, -0.14, 0.13], [-0.02, 0.92, -0.32, 0.12], [-0.30, 0.88, -0.40, 0.112], [-0.56, 0.86, -0.42, 0.104], [-0.78, 0.85, -0.42, 0.098]], PA, { kJoin: 0.05, cut: true, s0: 0.9 });
+  // venae cavae
+  vessel([[-0.56, 0.52, 0.00, 0.13], [-0.53, 0.90, 0.00, 0.13], [-0.51, 1.30, -0.01, 0.126]], VC, { kJoin: 0.09, cut: true, s0: 0 });
+  vessel([[-0.50, 0.14, -0.20, 0.14], [-0.52, -0.04, -0.42, 0.14], [-0.53, -0.18, -0.60, 0.136]], VC, { kJoin: 0.09, cut: true, s0: 0 });
+  // pulmonary veins (oxygenated -> red) into the left atrium
+  vessel([[0.36, 0.50, -0.52, 0.08], [0.62, 0.57, -0.58, 0.076], [0.84, 0.60, -0.58, 0.072]], PVN, { kJoin: 0.07, cut: true });
+  vessel([[0.36, 0.30, -0.52, 0.078], [0.62, 0.25, -0.60, 0.074], [0.82, 0.21, -0.62, 0.07]], PVN, { kJoin: 0.07, cut: true });
+  vessel([[-0.12, 0.50, -0.56, 0.08], [-0.40, 0.57, -0.62, 0.076], [-0.64, 0.60, -0.62, 0.072]], PVN, { kJoin: 0.07, cut: true });
+  vessel([[-0.12, 0.30, -0.56, 0.078], [-0.38, 0.25, -0.64, 0.074], [-0.62, 0.21, -0.66, 0.07]], PVN, { kJoin: 0.07, cut: true });
+
+  // ------------------------------------------------------------ distances
+  let _t = 0;
+  function primDist(p, x, y, z) {
+    if (p.t === 0) {
+      const dx = x - p.c[0], dy = y - p.c[1], dz = z - p.c[2];
+      const qx = (dx * p.ex[0] + dy * p.ex[1] + dz * p.ex[2]) / p.r[0];
+      const qy = (dx * p.ey[0] + dy * p.ey[1] + dz * p.ey[2]) / p.r[1];
+      const qz = (dx * p.ez[0] + dy * p.ez[1] + dz * p.ez[2]) / p.r[2];
+      const k0 = Math.sqrt(qx * qx + qy * qy + qz * qz);
+      const k1 = Math.sqrt((qx / p.r[0]) ** 2 + (qy / p.r[1]) ** 2 + (qz / p.r[2]) ** 2);
+      return k1 < 1e-9 ? -Math.min(p.r[0], p.r[1], p.r[2]) : k0 * (k0 - 1) / k1;
+    }
+    if (p.t === 1) {
+      const a = p.a, b = p.b, r1 = p.r1, r2 = p.r2;
+      const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+      const l2 = bax * bax + bay * bay + baz * baz, rdiff = r1 - r2, a2 = l2 - rdiff * rdiff, il2 = 1 / l2;
+      const pax = x - a[0], pay = y - a[1], paz = z - a[2];
+      const yy = pax * bax + pay * bay + paz * baz, zz = yy - l2;
+      _t = clamp(yy * il2, 0, 1);
+      const xvx = pax * l2 - bax * yy, xvy = pay * l2 - bay * yy, xvz = paz * l2 - baz * yy;
+      const x2 = xvx * xvx + xvy * xvy + xvz * xvz, y2 = yy * yy * l2, z2 = zz * zz * l2;
+      const k = Math.sign(rdiff) * rdiff * rdiff * x2;
+      if (Math.sign(zz) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - r2;
+      if (Math.sign(yy) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - r1;
+      return (Math.sqrt(x2 * a2 * il2) + yy * rdiff) * il2 - r1;
+    }
+    // capped cylinder
+    const a = p.a, b = p.b;
+    const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+    const pax = x - a[0], pay = y - a[1], paz = z - a[2];
+    const baba = bax * bax + bay * bay + baz * baz, paba = pax * bax + pay * bay + paz * baz;
+    _t = clamp(paba / baba, 0, 1);
+    const cx = pax * baba - bax * paba, cy = pay * baba - bay * paba, cz = paz * baba - baz * paba;
+    const xx = Math.sqrt(cx * cx + cy * cy + cz * cz) - p.r * baba;
+    const yy = Math.abs(paba - baba * 0.5) - baba * 0.5;
+    const x2 = xx * xx, y2 = yy * yy * baba;
+    const d = Math.max(xx, yy) < 0 ? -Math.min(x2, y2) : (xx > 0 ? x2 : 0) + (yy > 0 ? y2 : 0);
+    return Math.sign(d) * Math.sqrt(Math.abs(d)) / baba;
+  }
+
+  // ------------------------------------------------------------ grid + buckets
+  const FAR = 1.0;
+  let gmin = [1e9, 1e9, 1e9], gmax = [-1e9, -1e9, -1e9];
+  for (const p of prims) {
+    if (p.op === 1) continue;
+    for (let i = 0; i < 3; i++) { gmin[i] = Math.min(gmin[i], p.bb[i]); gmax[i] = Math.max(gmax[i], p.bb[i + 3]); }
+  }
+  gmin = gmin.map((v) => v - 0.08); gmax = gmax.map((v) => v + 0.08);
+  for (const p of prims) {
+    const m = (p.k || 0) + 0.06;
+    p.eb = [p.bb[0] - m, p.bb[1] - m, p.bb[2] - m, p.bb[3] + m, p.bb[4] + m, p.bb[5] + m];
+    p.attr = [p.m.c[0], p.m.c[1], p.m.c[2], p.m.ga, p.m.gv, 0, p.m.dir];
+  }
+
+  const BS = 0.12;
+  const bdim = [0, 1, 2].map((i) => Math.ceil((gmax[i] - gmin[i]) / BS) + 1);
+  const buckets = new Array(bdim[0] * bdim[1] * bdim[2]);
+  for (let i = 0; i < buckets.length; i++) buckets[i] = [];
+  prims.forEach((p, idx) => {
+    const i0 = Math.max(0, Math.floor((p.eb[0] - gmin[0]) / BS)), i1 = Math.min(bdim[0] - 1, Math.floor((p.eb[3] - gmin[0]) / BS));
+    const j0 = Math.max(0, Math.floor((p.eb[1] - gmin[1]) / BS)), j1 = Math.min(bdim[1] - 1, Math.floor((p.eb[4] - gmin[1]) / BS));
+    const k0 = Math.max(0, Math.floor((p.eb[2] - gmin[2]) / BS)), k1 = Math.min(bdim[2] - 1, Math.floor((p.eb[5] - gmin[2]) / BS));
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) buckets[i + bdim[0] * (j + bdim[1] * k)].push(idx);
+  });
+  const EMPTY = [];
+  function bucketOf(x, y, z) {
+    const i = Math.floor((x - gmin[0]) / BS), j = Math.floor((y - gmin[1]) / BS), k = Math.floor((z - gmin[2]) / BS);
+    if (i < 0 || j < 0 || k < 0 || i >= bdim[0] || j >= bdim[1] || k >= bdim[2]) return EMPTY;
+    return buckets[i + bdim[0] * (j + bdim[1] * k)];
+  }
+
+  // full field evaluation (identical combination order to grid fill)
+  const tmpA = new Float64Array(ATTR_N);
+  function sdf(x, y, z, attr) {
+    const list = bucketOf(x, y, z);
+    let f = FAR;
+    if (attr) { attr.fill(0); }
+    for (let n = 0; n < list.length; n++) {
+      const p = prims[list[n]];
+      if (x < p.eb[0] || y < p.eb[1] || z < p.eb[2] || x > p.eb[3] || y > p.eb[4] || z > p.eb[5]) continue;
+      const d = primDist(p, x, y, z);
+      const k = p.k;
+      if (p.op === 0) {
+        let h;
+        if (k > 0) { h = clamp(0.5 + 0.5 * (d - f) / k, 0, 1); f = d + (f - d) * h - k * h * (1 - h); }
+        else { h = f < d ? 1 : 0; f = Math.min(f, d); }
+        if (attr) {
+          const pa = p.attr; const s = p.t ? p.s0 + _t * p.sl : 0;
+          for (let i = 0; i < ATTR_N; i++) { const nv = i === 5 ? s : pa[i]; attr[i] = nv + (attr[i] - nv) * h; }
+        }
+      } else {
+        const h = clamp(0.5 + 0.5 * (d + f) / k, 0, 1);
+        f = -d + (f + d) * h + k * h * (1 - h);
+        if (attr) { const pa = p.attr; for (let i = 0; i < ATTR_N; i++) { const nv = i === 5 ? attr[5] : pa[i]; attr[i] = nv + (attr[i] - nv) * h; } }
+      }
+    }
+    return f;
+  }
+  function grad(x, y, z, out, e = 0.0035) {
+    const gx = sdf(x + e, y, z) - sdf(x - e, y, z);
+    const gy = sdf(x, y + e, z) - sdf(x, y - e, z);
+    const gz = sdf(x, y, z + e) - sdf(x, y, z - e);
+    const l = Math.hypot(gx, gy, gz) || 1;
+    out[0] = gx / l; out[1] = gy / l; out[2] = gz / l;
+    return l / (2 * e);
+  }
+  function groupDist(groups, x, y, z) {
+    let d = 1e9;
+    const list = bucketOf(x, y, z);
+    for (let n = 0; n < list.length; n++) { const p = prims[list[n]]; if (p.op === 0 && groups.includes(p.group)) d = Math.min(d, primDist(p, x, y, z)); }
+    return d;
+  }
+
+  const organic = (x, y, z) => (gnoise(x * 3.1, y * 3.1, z * 3.1) * 0.6 + gnoise(x * 7.3, y * 7.3, z * 7.3) * 0.25) * 0.02;
+
+  // fill grid
+  const nx = Math.ceil((gmax[0] - gmin[0]) / CELL) + 1, ny = Math.ceil((gmax[1] - gmin[1]) / CELL) + 1, nz = Math.ceil((gmax[2] - gmin[2]) / CELL) + 1;
+  const F = new Float32Array(nx * ny * nz).fill(FAR);
+  for (const p of prims) {
+    const i0 = Math.max(0, Math.floor((p.eb[0] - gmin[0]) / CELL)), i1 = Math.min(nx - 1, Math.ceil((p.eb[3] - gmin[0]) / CELL));
+    const j0 = Math.max(0, Math.floor((p.eb[1] - gmin[1]) / CELL)), j1 = Math.min(ny - 1, Math.ceil((p.eb[4] - gmin[1]) / CELL));
+    const k0 = Math.max(0, Math.floor((p.eb[2] - gmin[2]) / CELL)), k1 = Math.min(nz - 1, Math.ceil((p.eb[5] - gmin[2]) / CELL));
+    const k = p.k;
+    for (let kk = k0; kk <= k1; kk++) {
+      const z = gmin[2] + kk * CELL;
+      if (z < p.eb[2] || z > p.eb[5]) continue;
+      for (let jj = j0; jj <= j1; jj++) {
+        const y = gmin[1] + jj * CELL;
+        if (y < p.eb[1] || y > p.eb[4]) continue;
+        let idx = i0 + nx * (jj + ny * kk);
+        for (let ii = i0; ii <= i1; ii++, idx++) {
+          const x = gmin[0] + ii * CELL;
+          if (x < p.eb[0] || x > p.eb[3]) continue;
+          const d = primDist(p, x, y, z);
+          const f = F[idx];
+          if (p.op === 0) {
+            if (k > 0) { const h = clamp(0.5 + 0.5 * (d - f) / k, 0, 1); F[idx] = d + (f - d) * h - k * h * (1 - h); }
+            else if (d < f) F[idx] = d;
+          } else {
+            const h = clamp(0.5 + 0.5 * (d + f) / k, 0, 1);
+            F[idx] = -d + (f + d) * h + k * h * (1 - h);
+          }
+        }
+      }
+    }
+  }
+  log(`grid ${nx}x${ny}x${nz} filled in ${(performance.now() - T0).toFixed(0)} ms`);
+  await tick(0.35, 'Сшиваю поверхность миокарда');
+
+  // ------------------------------------------------------------ surface nets
+  const cellVert = new Int32Array(nx * ny * nz).fill(-1);
+  const P = [];
+  const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const corner = new Float32Array(8);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let inside = 0;
+    for (let c = 0; c < 8; c++) {
+      const v = F[(i + (c & 1)) + nx * ((j + ((c >> 1) & 1)) + ny * (k + ((c >> 2) & 1)))];
+      corner[c] = v; if (v < 0) inside++;
+    }
+    if (inside === 0 || inside === 8) continue;
+    let sx = 0, sy = 0, sz = 0, cnt = 0;
+    for (const [a, b] of EDGES) {
+      const fa = corner[a], fb = corner[b];
+      if ((fa < 0) === (fb < 0)) continue;
+      const t = fa / (fa - fb);
+      sx += (a & 1) + (((b & 1) - (a & 1)) * t);
+      sy += ((a >> 1) & 1) + ((((b >> 1) & 1) - ((a >> 1) & 1)) * t);
+      sz += ((a >> 2) & 1) + ((((b >> 2) & 1) - ((a >> 2) & 1)) * t);
+      cnt++;
+    }
+    cellVert[i + nx * (j + ny * k)] = P.length / 3;
+    P.push(gmin[0] + (i + sx / cnt) * CELL, gmin[1] + (j + sy / cnt) * CELL, gmin[2] + (k + sz / cnt) * CELL);
+  }
+  const IDX = [];
+  const CV = (i, j, k) => cellVert[i + nx * (j + ny * k)];
+  function quad(a, b, c, d, flip) {
+    if (a < 0 || b < 0 || c < 0 || d < 0) return;
+    if (!flip) IDX.push(a, b, c, a, c, d); else IDX.push(a, c, b, a, d, c);
+  }
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const f0 = F[i + nx * (j + ny * k)];
+    const in0 = f0 < 0;
+    // x-edge
+    if (i < nx - 1) { const f1 = F[i + 1 + nx * (j + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i, j - 1, k - 1), CV(i, j, k - 1), CV(i, j, k), CV(i, j - 1, k), !in0); }
+    if (j < ny - 1) { const f1 = F[i + nx * (j + 1 + ny * k)]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j, k - 1), CV(i - 1, j, k), CV(i, j, k), CV(i, j, k - 1), !in0); }
+    if (k < nz - 1) { const f1 = F[i + nx * (j + ny * (k + 1))]; if (in0 !== (f1 < 0)) quad(CV(i - 1, j - 1, k), CV(i, j - 1, k), CV(i, j, k), CV(i - 1, j, k), !in0); }
+  }
+  log(`surface nets: ${P.length / 3} verts, ${IDX.length / 3} tris @ ${(performance.now() - T0).toFixed(0)} ms`);
+  await tick(0.55, 'Моделирую рельеф ткани');
+
+  // ------------------------------------------------------------ refine + attributes
+  const NV = P.length / 3;
+  const pos = new Float32Array(P);
+  const nrm = new Float32Array(NV * 3);
+  const col = new Float32Array(NV * 3);
+  const glow = new Float32Array(NV * 4);
+  const g = [0, 0, 0];
+  const attr = new Float64Array(ATTR_N);
+  for (let v = 0; v < NV; v++) {
+    let x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    for (let it = 0; it < 2; it++) {
+      const d = sdf(x, y, z);
+      const gl = grad(x, y, z, g);
+      const step = d / Math.max(gl, 0.3);
+      if (Math.abs(step) > CELL * 1.5) break;
+      x -= g[0] * step; y -= g[1] * step; z -= g[2] * step;
+    }
+    sdf(x, y, z, attr);
+    grad(x, y, z, g);
+    // ambient occlusion from the field
+    let occ = 0, w = 1;
+    for (let s = 1; s <= 5; s++) {
+      const h = 0.018 + 0.05 * s;
+      occ += (h - sdf(x + g[0] * h, y + g[1] * h, z + g[2] * h)) * w; w *= 0.62;
+    }
+    const ao = clamp(1 - 1.9 * occ, 0.18, 1);
+    // organic displacement on muscle only
+    const muscle = 1 - clamp(attr[3] + attr[4], 0, 1);
+    const isLumen = attr[0] < 0.09 && attr[3] + attr[4] < 0.5 ? 1 : 0;
+    const nd = organic(x, y, z) * muscle;
+    x += g[0] * nd; y += g[1] * nd; z += g[2] * nd;
+    pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+    const cv = 0.9 + 0.2 * gnoise(x * 5.5 + 3, y * 5.5, z * 5.5);
+    col[v * 3] = attr[0] * ao * cv; col[v * 3 + 1] = attr[1] * ao * cv; col[v * 3 + 2] = attr[2] * ao * cv;
+    glow[v * 4] = attr[3] * (1 - isLumen); glow[v * 4 + 1] = attr[4] * (1 - isLumen); glow[v * 4 + 2] = attr[5]; glow[v * 4 + 3] = attr[6];
+  }
+  // smooth vertex normals from faces
+  const idx = (NV > 65535 ? Uint32Array : Uint16Array).from(IDX);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const e1x = pos[b] - pos[a], e1y = pos[b + 1] - pos[a + 1], e1z = pos[b + 2] - pos[a + 2];
+    const e2x = pos[c] - pos[a], e2y = pos[c + 1] - pos[a + 1], e2z = pos[c + 2] - pos[a + 2];
+    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+    for (const o of [a, b, c]) { nrm[o] += cx; nrm[o + 1] += cy; nrm[o + 2] += cz; }
+  }
+  for (let v = 0; v < NV; v++) {
+    const l = Math.hypot(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);
+    if (l < 1e-12) { grad(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], g); nrm[v * 3] = g[0]; nrm[v * 3 + 1] = g[1]; nrm[v * 3 + 2] = g[2]; }
+    else { nrm[v * 3] /= l; nrm[v * 3 + 1] /= l; nrm[v * 3 + 2] /= l; }
+  }
+  log(`body attributes @ ${(performance.now() - T0).toFixed(0)} ms`);
+  await tick(0.75, 'Прокладываю коронарные сосуды');
+
+  // ------------------------------------------------------------ surface walking
+  const gtmp = [0, 0, 0];
+  function project(p, iters = 4) {
+    let [x, y, z] = p;
+    for (let it = 0; it < iters; it++) {
+      const d = sdf(x, y, z); const gl = grad(x, y, z, gtmp);
+      const s = d / Math.max(gl, 0.3);
+      x -= gtmp[0] * s; y -= gtmp[1] * s; z -= gtmp[2] * s;
+      if (Math.abs(d) < 1e-4) break;
+    }
+    grad(x, y, z, gtmp);
+    return { p: [x, y, z], n: [gtmp[0], gtmp[1], gtmp[2]] };
+  }
+  const _ga = new Float64Array(ATTR_N);
+  function onGreatVessel(p, thr = 0.3) { sdf(p[0], p[1], p[2], _ga); return _ga[3] + _ga[4] > thr || _ga[0] < 0.09; }
+  function tangentize(v, n) { return norm(sub(v, mul(n, dot(v, n)))); }
+  function rotAround(v, k, a) { const c = Math.cos(a), s = Math.sin(a); return add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c))); }
+
+  // trace curve where surface (f=0) meets g=0 (groove between two chambers)
+  function traceGroove(gA, gB, start, hint, maxLen, stop, step = 0.016) {
+    const gfun = (x, y, z) => groupDist(gA, x, y, z) - groupDist(gB, x, y, z);
+    const ggrad = (p) => { const e = 0.004; return [(gfun(p[0] + e, p[1], p[2]) - gfun(p[0] - e, p[1], p[2])) / (2 * e), (gfun(p[0], p[1] + e, p[2]) - gfun(p[0], p[1] - e, p[2])) / (2 * e), (gfun(p[0], p[1], p[2] + e) - gfun(p[0], p[1], p[2] - e)) / (2 * e)]; };
+    function snap(p) {
+      for (let it = 0; it < 6; it++) {
+        const pr = project(p, 3); p = pr.p;
+        const gv = gfun(p[0], p[1], p[2]); const gg = ggrad(p);
+        const gt = sub(gg, mul(pr.n, dot(gg, pr.n)));
+        const l2 = dot(gt, gt); if (l2 < 1e-8) break;
+        p = sub(p, mul(gt, gv / l2 * 0.8));
+        if (Math.abs(gv) < 1e-4) break;
+      }
+      return project(p, 3);
+    }
+    let cur = snap(start);
+    const out = [cur];
+    let dir = tangentize(hint, cur.n);
+    let L = 0;
+    while (L < maxLen) {
+      const gg = ggrad(cur.p);
+      let t = norm(cross(cur.n, gg));
+      if (dot(t, dir) < 0) t = mul(t, -1);
+      dir = norm(lerp3(dir, t, 0.6));
+      const nxt = snap(add(cur.p, mul(dir, step)));
+      const moved = len(sub(nxt.p, cur.p));
+      if (moved < step * 0.2 || dot(nxt.n, cur.n) < 0.55 || (L > 0.15 && onGreatVessel(nxt.p, 0.62))) break;
+      dir = norm(sub(nxt.p, cur.p));
+      cur = nxt; out.push(cur); L += moved;
+      if (stop && stop(cur.p, L)) break;
+    }
+    return out;
+  }
+  // free walk along surface with meander + bias
+  function walk(start, dir0, length, opt = {}) {
+    const step = opt.step || 0.016;
+    let cur = project(start);
+    let dir = tangentize(dir0, cur.n);
+    const out = [cur];
+    const ph1 = rr(0, 6.28), ph2 = rr(0, 6.28), f1 = rr(5, 9), f2 = rr(11, 19);
+    const amp = opt.meander ?? 1.6;
+    let L = 0;
+    while (L < length) {
+      const turn = (Math.sin(L * f1 + ph1) * 0.65 + Math.sin(L * f2 + ph2) * 0.35) * amp * step;
+      dir = rotAround(dir, cur.n, turn);
+      if (opt.bias) { const b = tangentize(opt.bias(cur.p), cur.n); dir = norm(lerp3(dir, b, opt.biasK ?? 0.06)); }
+      const nxt = project(add(cur.p, mul(dir, step)), 3);
+      if (opt.avoid && opt.avoid(nxt.p)) break;
+      if (dot(nxt.n, cur.n) < 0.9 || onGreatVessel(nxt.p)) break;
+      dir = tangentize(norm(sub(nxt.p, cur.p)), nxt.n);
+      L += len(sub(nxt.p, cur.p));
+      cur = nxt; out.push(cur);
+    }
+    return out;
+  }
+  function walkTo(points, step = 0.016) {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      const n = Math.max(2, Math.ceil(len(sub(b, a)) / step));
+      for (let s = (i === 0 ? 0 : 1); s <= n; s++) out.push(project(lerp3(a, b, s / n), 6));
+    }
+    return out;
+  }
+  function smoothPath(path, it = 2) {
+    for (let k = 0; k < it; k++) {
+      const np = path.map((q, i) => (i === 0 || i === path.length - 1) ? q.p : mul(add(add(path[i - 1].p, path[i + 1].p), mul(q.p, 2)), 0.25));
+      for (let i = 0; i < path.length; i++) path[i] = project(np[i], 2);
+    }
+    return path;
+  }
+
+  // ------------------------------------------------------------ vessel network
+  const vessels = []; // {path:[{p,n}], r0, r1, kind:0 art/1 vein, s0, taperStart}
+  const VENT = ['LV', 'RV'], ATR = ['RA', 'LA'];
+  const towardApex = () => AXIS_U;
+  const towardBase = () => mul(AXIS_U, -1);
+  const aboveBase = (p) => dot(sub(p, AXIS_C), AXIS_U) < -0.02 && p[1] > 0.30; // into atria / great vessels
+  const tooHigh = (p) => dot(sub(p, AXIS_C), AXIS_U) < 0.05;
+  const pathLen = (path) => { let L = 0; for (let i = 1; i < path.length; i++) L += len(sub(path[i].p, path[i - 1].p)); return L; };
+
+  function addVessel(path, r0, r1, kind, s0 = 0, opt = {}) {
+    if (path.length < 4) return null;
+    const v = { path, r0, r1, kind, s0, len: pathLen(path), tipTaper: opt.tipTaper ?? 0.35 };
+    vessels.push(v); return v;
+  }
+  function pointAt(v, frac) {
+    const target = v.len * frac; let L = 0;
+    for (let i = 1; i < v.path.length; i++) {
+      const sl = len(sub(v.path[i].p, v.path[i - 1].p));
+      if (L + sl >= target) return { i, q: v.path[i], s: v.kind === 0 ? v.s0 + L + sl : v.s0 + (v.len - L - sl), t: tangentize(sub(v.path[i].p, v.path[i - 1].p), v.path[i].n), r: v.r0 + (v.r1 - v.r0) * ((L + sl) / v.len) };
+      L += sl;
+    }
+    const n = v.path.length - 1; return { i: n, q: v.path[n], s: v.kind === 0 ? v.s0 + v.len : v.s0, t: tangentize(sub(v.path[n].p, v.path[n - 1].p), v.path[n].n), r: v.r1 };
+  }
+  // recursive branching
+  function sprout(parent, count, opt) {
+    const res = [];
+    for (let b = 0; b < count; b++) {
+      const frac = opt.from + (opt.to - opt.from) * ((b + rr(0.15, 0.85)) / count);
+      const at = pointAt(parent, frac);
+      const sideSign = opt.side ? opt.side(at) : (rand() < 0.5 ? -1 : 1);
+      const ang = rr(opt.angMin ?? 0.5, opt.angMax ?? 1.1) * sideSign;
+      const d0 = rotAround(at.t, at.q.n, ang);
+      const L = rr(opt.lenMin, opt.lenMax);
+      const path = walk(at.q.p, d0, L, { bias: opt.bias, biasK: opt.biasK ?? 0.05, meander: opt.meander ?? 1.8, avoid: opt.avoid });
+      const r0 = Math.max(at.r * rr(0.6, 0.78), opt.rMin ?? 0.0075);
+      const v = addVessel(path, r0, Math.max(r0 * 0.35, 0.004), parent.kind, at.s, {});
+      if (v) {
+        res.push(v);
+        if (opt.depth > 1) sprout(v, opt.sub ?? 2, { ...opt, depth: opt.depth - 1, from: 0.25, to: 0.85, lenMin: opt.lenMin * 0.55, lenMax: opt.lenMax * 0.55, angMin: 0.45, angMax: 1.0, side: null });
+      }
+    }
+    return res;
+  }
+
+  const avoidHigh = (p) => aboveBase(p);
+  const offset = (path, amount) => { // shift a groove path sideways (on surface)
+    const out = [];
+    for (let i = 0; i < path.length; i++) {
+      const a = path[Math.max(0, i - 1)].p, b = path[Math.min(path.length - 1, i + 1)].p;
+      const t = norm(sub(b, a)); const side = norm(cross(path[i].n, t));
+      out.push(project(add(path[i].p, mul(side, amount)), 3));
+    }
+    return out;
+  };
+
+  // --- Interventricular grooves: LAD (anterior) and PDA (posterior)
+  const lvTip = (p, L) => dot(sub(p, AXIS_C), AXIS_U) > 1.18;
+  const ivAnt = traceGroove(['LV'], ['RV'], [0.24, 0.05, 0.52], AXIS_U, 2.4, lvTip);
+  const ivPostDown = traceGroove(['LV'], ['RV'], [0.10, -0.35, -0.12], AXIS_U, 2.0, lvTip);
+  const ivPostUp = traceGroove(['LV'], ['RV'], ivPostDown[0].p, mul(AXIS_U, -1), 1.0, (p) => aboveBase(p) || dot(sub(p, AXIS_C), AXIS_U) < 0.12);
+  const ivPost = ivPostUp.slice(1).reverse().concat(ivPostDown);
+  // --- AV grooves
+  const avLeft = traceGroove(VENT, ATR, [0.48, 0.22, 0.10], [0.1, -0.1, -1], 1.5, (p) => p[0] < -0.05 && p[2] < -0.2);
+  const avRight = traceGroove(VENT, ATR, [-0.30, 0.18, 0.40], [-1, -0.25, -0.2], 1.9, (p) => p[0] > 0.0 && p[2] < -0.1);
+
+  // Left coronary: left aortic sinus -> behind pulmonary trunk -> bifurcation
+  const lmStart = project([0.12, 0.34, 0.10], 6).p;
+  const lmPath = walkTo([lmStart, [0.30, 0.30, 0.25], ivAnt[0].p]);
+  const LM = addVessel(smoothPath(lmPath), 0.038, 0.037, 0, 0, { tipTaper: 0 });
+  const LAD = addVessel(smoothPath(ivAnt.slice(), 4), 0.036, 0.015, 0, LM.len);
+  const LCX = addVessel(smoothPath(walkTo([ivAnt[0].p, avLeft[0].p]).concat(avLeft.slice(1)), 6), 0.032, 0.013, 0, LM.len);
+  const rcaStart = project([-0.15, 0.32, 0.18], 6).p;
+  const RCA = addVessel(smoothPath(walkTo([rcaStart, avRight[0].p]).concat(avRight.slice(1), walkTo([avRight[avRight.length - 1].p, ivPost[0].p]).slice(1)), 6), 0.035, 0.016, 0, 0, { tipTaper: 0 });
+  const PDA = addVessel(smoothPath(ivPost.slice()), 0.026, 0.010, 0, RCA ? RCA.s0 + RCA.len : 1.5);
+
+  // arterial branches
+  const leftward = (at) => (dot(cross(at.q.n, at.t), [1, 0, 0]) > 0 ? 1 : -1);
+  if (LAD) {
+    sprout(LAD, 4, { from: 0.1, to: 0.85, lenMin: 0.45, lenMax: 0.8, bias: towardApex, biasK: 0.04, depth: 3, sub: 2, side: (at) => (rand() < 0.68 ? leftward(at) : -leftward(at)), avoid: avoidHigh });
+  }
+  if (LCX) sprout(LCX, 4, { from: 0.15, to: 0.95, lenMin: 0.5, lenMax: 0.9, bias: towardApex, biasK: 0.07, depth: 3, sub: 2, side: (at) => { const d = rotAround(at.t, at.q.n, 1); return dot(d, AXIS_U) > 0 ? 1 : -1; }, angMin: 0.9, angMax: 1.4, avoid: avoidHigh });
+  if (RCA) sprout(RCA, 4, { from: 0.2, to: 0.95, lenMin: 0.45, lenMax: 0.85, bias: towardApex, biasK: 0.07, depth: 3, sub: 2, side: (at) => { const d = rotAround(at.t, at.q.n, 1); return dot(d, AXIS_U) > 0 ? 1 : -1; }, angMin: 0.9, angMax: 1.4, avoid: avoidHigh });
+  if (PDA) sprout(PDA, 3, { from: 0.1, to: 0.8, lenMin: 0.35, lenMax: 0.6, bias: towardApex, biasK: 0.04, depth: 2, sub: 2, avoid: avoidHigh });
+
+  // --- veins: great cardiac vein (with LAD then along left AV groove -> coronary sinus)
+  const GCVa = offset(ivAnt, 0.055);
+  const GCV = addVessel(smoothPath(GCVa.reverse().concat(walkTo([GCVa[GCVa.length - 1].p, avLeft[Math.min(6, avLeft.length - 1)].p]).slice(1)).concat(offset(avLeft.slice(6), -0.05)), 8), 0.014, 0.040, 1, 0, { tipTaper: 0 });
+  // coronary sinus continuing to the right atrium (posterior AV groove)
+  const csStart = GCV.path[GCV.path.length - 1].p;
+  const CS = addVessel(smoothPath(walkTo([csStart, [-0.12, 0.10, -0.42], [-0.42, 0.08, -0.26]]), 6), 0.042, 0.05, 1, 0, { tipTaper: 0 });
+  GCV.s0 = CS.len;
+  const MCV = addVessel(smoothPath(offset(ivPost, -0.05).reverse()), 0.010, 0.030, 1, 0, { tipTaper: 0 });
+  const SCV = addVessel(smoothPath(offset(avRight, 0.055).reverse()), 0.010, 0.024, 1, 0, { tipTaper: 0 });
+  // venous tributaries: grow from the parent outward (flow runs back toward parent)
+  const veinOpt = { lenMin: 0.4, lenMax: 0.8, bias: towardApex, biasK: 0.05, depth: 3, sub: 2, meander: 2.2, avoid: avoidHigh };
+  if (GCV) sprout(GCV, 6, { ...veinOpt, from: 0.05, to: 0.95 });
+  if (MCV) sprout(MCV, 3, { ...veinOpt, from: 0.1, to: 0.8 });
+  if (SCV) sprout(SCV, 3, { ...veinOpt, from: 0.2, to: 0.9 });
+  // anterior cardiac veins on the RV, rising to the right AV groove
+  for (let i = 0; i < 3; i++) {
+    const st = project([-0.25 + i * 0.12 + rr(-0.03, 0.03), -0.45 + rr(-0.1, 0.1), 0.5], 6).p;
+    const path = walk(st, [-0.4, 1, 0.1], rr(0.45, 0.7), { bias: () => [-0.6, 1, 0], biasK: 0.05, meander: 2.0, avoid: (p) => p[1] > 0.22 });
+    const v = addVessel(path.reverse(), 0.008, 0.019, 1, 0, { tipTaper: 0 });
+    if (v) sprout(v, 2, { ...veinOpt, from: 0.0, to: 0.6, depth: 2, lenMin: 0.2, lenMax: 0.35 });
+  }
+  // atrial branches (SA-nodal artery over the right atrium, small atrial veins)
+  {
+    const onAtria = (p) => !aboveBase(p) && dot(sub(p, AXIS_C), AXIS_U) > -0.02;
+    const sa = walk(project([-0.30, 0.36, 0.30], 6).p, [-0.6, 0.6, -0.4], 0.75, { meander: 1.4, bias: () => [-0.5, 0.3, -1], biasK: 0.03, avoid: (p) => p[1] > 0.72 || onAtria(p) });
+    const SA = addVessel(sa, 0.016, 0.007, 0, 0.2);
+    if (SA) sprout(SA, 3, { from: 0.15, to: 0.9, lenMin: 0.18, lenMax: 0.34, depth: 2, sub: 1, meander: 2.4, rMin: 0.006, avoid: (p) => p[1] > 0.75 || onAtria(p) });
+    for (const st of [[0.20, 0.55, -0.68], [-0.05, 0.62, -0.62], [0.30, 0.30, -0.70], [-0.75, 0.40, -0.05], [-0.70, 0.18, 0.18]]) {
+      const pr = project(st, 6);
+      const path = walk(pr.p, [rr(-1, 1), -0.6, rr(-1, 1)], rr(0.3, 0.5), { meander: 2.4, bias: () => [0, -1, 0], biasK: 0.03, avoid: (p) => p[1] > 0.8 || onAtria(p) });
+      const v = addVessel(path.reverse(), 0.006, 0.014, 1, 0, { tipTaper: 0 });
+      if (v) sprout(v, 2, { from: 0.0, to: 0.6, lenMin: 0.12, lenMax: 0.24, depth: 1, meander: 2.6, rMin: 0.005, avoid: (p) => p[1] > 0.8 || onAtria(p) });
+    }
+  }
+  // fine arterial capillary-like twigs scattered across ventricles
+  const twigParents = vessels.filter((v) => v.kind === 0 && v.r0 < 0.02 && v.len > 0.25);
+  for (const v of twigParents) if (rand() < 0.75) sprout(v, 1 + (rand() < 0.4 ? 1 : 0), { from: 0.2, to: 0.9, lenMin: 0.1, lenMax: 0.22, depth: 1, meander: 3.0, rMin: 0.0055, avoid: avoidHigh });
+  const twigVeins = vessels.filter((v) => v.kind === 1 && v.r1 < 0.02 && v.len > 0.25);
+  for (const v of twigVeins) if (rand() < 0.6) sprout(v, 1, { from: 0.1, to: 0.8, lenMin: 0.1, lenMax: 0.2, depth: 1, meander: 3.0, rMin: 0.0055, avoid: avoidHigh });
+  log(`vessels: ${vessels.length} @ ${(performance.now() - T0).toFixed(0)} ms`);
+
+  // keep vessels glued to the displaced (organic) surface
+  for (const v of vessels) for (const q of v.path) {
+    if (q._d) continue; q._d = 1;
+    sdf(q.p[0], q.p[1], q.p[2], attr);
+    const nd = organic(q.p[0], q.p[1], q.p[2]) * (1 - clamp(attr[3] + attr[4], 0, 1));
+    q.p = add(q.p, mul(q.n, nd));
+  }
+  await tick(0.9, 'Наношу влагу и блики');
+
+  // ------------------------------------------------------------ tube meshes
+  function buildTubes(kind) {
+    const P = [], N = [], G = [], R = [], I = [];
+    for (const v of vessels) {
+      if (v.kind !== kind) continue;
+      const path = v.path;
+      const n = path.length;
+      const seg = v.r0 > 0.02 ? 12 : v.r0 > 0.01 ? 9 : 7;
+      let s = 0;
+      const base = P.length / 3;
+      for (let i = 0; i < n; i++) {
+        if (i > 0) s += len(sub(path[i].p, path[i - 1].p));
+        const u = s / v.len;
+        let r = v.r0 + (v.r1 - v.r0) * u;
+        if (v.tipTaper > 0 && u > 1 - v.tipTaper) r *= 0.3 + 0.7 * ((1 - u) / v.tipTaper);
+        const a = path[Math.max(0, i - 1)].p, b = path[Math.min(n - 1, i + 1)].p;
+        const T = norm(sub(b, a));
+        const Nn = tangentize(path[i].n, T);
+        const B = cross(T, Nn);
+        const c = add(path[i].p, mul(path[i].n, r * 0.55));
+        // flow coordinate: arteries from origin outward; veins measured from tip toward root
+        const sFlow = kind === 0 ? v.s0 + s : v.s0 + (v.len - s);
+        for (let k = 0; k < seg; k++) {
+          const th = (k / seg) * Math.PI * 2;
+          const dn = add(mul(Nn, Math.cos(th)), mul(B, Math.sin(th)));
+          P.push(c[0] + dn[0] * r, c[1] + dn[1] * r, c[2] + dn[2] * r);
+          N.push(dn[0], dn[1], dn[2]);
+          G.push(kind === 0 ? 1 : 0, kind === 1 ? 1 : 0, sFlow, kind === 0 ? 1 : -1);
+          R.push(r);
+        }
+        if (i > 0) {
+          const r0i = base + (i - 1) * seg, r1i = base + i * seg;
+          for (let k = 0; k < seg; k++) {
+            const k1 = (k + 1) % seg;
+            I.push(r0i + k, r1i + k1, r1i + k, r0i + k, r0i + k1, r1i + k1);
+          }
+        }
+      }
+      // tip cap
+      const last = path[n - 1];
+      const Tl = norm(sub(last.p, path[n - 2].p));
+      const capIdx = P.length / 3;
+      const rl = R[R.length - 1];
+      const c = add(add(last.p, mul(last.n, rl * 0.55)), mul(Tl, rl * 0.6));
+      P.push(c[0], c[1], c[2]); N.push(Tl[0], Tl[1], Tl[2]);
+      G.push(G[G.length - 4], G[G.length - 3], G[G.length - 2], G[G.length - 1]); R.push(rl);
+      const lr = base + (n - 1) * seg;
+      for (let k = 0; k < seg; k++) I.push(lr + k, lr + ((k + 1) % seg), capIdx);
+    }
+    return { position: new Float32Array(P), normal: new Float32Array(N), glow: new Float32Array(G), radius: new Float32Array(R), index: new Uint32Array(I) };
+  }
+  const arteries = buildTubes(0), veins = buildTubes(1);
+
+  // ------------------------------------------------------------ droplets
+  const DP = [], DN = [], DI = [];
+  const dropCount = opts.drops ?? 300;
+  const ring = 10, rings = 5;
+  let made = 0, tries = 0;
+  while (made < dropCount && tries < dropCount * 20) {
+    tries++;
+    const v = (rand() * NV) | 0;
+    const gl = glow[v * 4] + glow[v * 4 + 1];
+    if (gl > 0.5 && rand() < 0.6) continue;
+    const p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], n = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]];
+    if (n[1] < -0.5 && rand() < 0.7) continue; // fewer drops hanging underneath
+    const u = rand();
+    const r = 0.005 + 0.024 * u * u * u;
+    const hgt = r * rr(0.45, 0.7);
+    const T = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), B = cross(n, T);
+    const sx = rr(0.85, 1.3), sy = rr(0.85, 1.15);
+    const base = DP.length / 3;
+    const c = add(p, mul(n, -r * 0.12));
+    for (let j = 0; j <= rings; j++) {
+      const phi = (j / rings) * Math.PI * 0.5;
+      for (let k = 0; k < ring; k++) {
+        const th = (k / ring) * Math.PI * 2;
+        const lx = Math.cos(th) * Math.cos(phi) * r * sx, ly = Math.sin(th) * Math.cos(phi) * r * sy, lz = Math.sin(phi) * hgt;
+        const q = add(add(add(c, mul(T, lx)), mul(B, ly)), mul(n, lz));
+        DP.push(q[0], q[1], q[2]);
+        const nn = norm(add(add(mul(T, lx / (r * r * sx * sx)), mul(B, ly / (r * r * sy * sy))), mul(n, lz / (hgt * hgt))));
+        DN.push(nn[0], nn[1], nn[2]);
+      }
+    }
+    for (let j = 0; j < rings; j++) for (let k = 0; k < ring; k++) {
+      const a = base + j * ring + k, b = base + j * ring + ((k + 1) % ring), c2 = a + ring, d = b + ring;
+      DI.push(a, b, d, a, d, c2);
+    }
+    made++;
+  }
+  const droplets = { position: new Float32Array(DP), normal: new Float32Array(DN), index: new Uint32Array(DI) };
+
+  log(`done in ${(performance.now() - T0).toFixed(0)} ms`);
+  return {
+    body: { position: pos, normal: nrm, color: col, glow, index: idx },
+    arteries, veins, droplets,
+    axis: { C: AXIS_C, U: AXIS_U },
+    bounds: { min: gmin, max: gmax },
+    debug: { ivAnt, ivPost, avLeft, avRight },
+  };
+}
+
+
+/* ==========================================================================
+   2. Renderer, scene, camera, controls
+   ========================================================================== */
+const canvas = document.getElementById('c');
+const isSmall = () => Math.min(innerWidth, innerHeight) < 640;
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+} catch (e) {
+  const el = document.getElementById('err'); el.style.display = 'grid';
+  el.textContent = 'WebGL недоступен в этом браузере. Откройте страницу в Chrome, Safari или Firefox с включённым аппаратным ускорением.';
+  document.getElementById('loader').style.display = 'none';
+  throw e;
+}
+const DPR = () => Math.min(window.devicePixelRatio || 1, isSmall() ? 1.6 : 1.75);
+renderer.setPixelRatio(DPR());
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.05, 100);
+scene.add(camera);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.rotateSpeed = 0.75;
+controls.zoomSpeed = 0.9;
+controls.minDistance = 2.4;
+controls.maxDistance = 15;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.55;
+controls.target.set(0, 0, 0);
+
+/* ---------- shared animation uniforms ---------- */
+const U = {
+  uVent: { value: 0 }, uAtr: { value: 0 }, uKick: { value: 0 },
+  uWaveFront: { value: 9 }, uFlowT: { value: 0 }, uTime: { value: 0 }, uVenPulse: { value: 0 },
+  uBright: { value: 1 }, uNMat: { value: new THREE.Matrix3() },
+  uRimDir: { value: new THREE.Vector3(0.42, 0.32, -0.85).normalize() },
+};
+
+/* ---------- environment for wet reflections (procedural studio) ---------- */
+function buildEnvironment() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: 0x030102, side: THREE.BackSide })));
+  const panel = (w, h, pos, color, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m);
+  };
+  panel(9, 6, [-7, 9, 9], 0xfff2e8, 3.2);     // big key softbox
+  panel(2.6, 2.6, [5, 6, 9], 0xffffff, 5.0);  // small accent → crisp highlights
+  panel(1.0, 16, [10, 2, -7], 0xff5a40, 7.0); // warm rim strip
+  panel(1.0, 16, [-10, 1, -7], 0x7088ff, 2.6);// cool rim strip
+  panel(0.6, 9, [-9, 3, 6], 0xffe6dc, 5.0);   // front-left strip
+  panel(0.6, 9, [9, -1, 6], 0xfff0e8, 3.5);   // front-right strip
+  panel(4, 0.4, [2, 9, 6], 0xffffff, 6.0);    // top-front bar
+  panel(14, 1.2, [0, -8, 5], 0x5a0f1c, 2.0);  // low red bounce
+  panel(6, 0.5, [0, 10, -4], 0xffd8c8, 4.0);  // top strip
+  const tex = pmrem.fromScene(env, 0.035).texture;
+  pmrem.dispose();
+  return tex;
+}
+scene.environment = buildEnvironment();
+
+/* ---------- lights rig (follows the camera → always cinematic) ---------- */
+const lightTarget = new THREE.Object3D(); lightTarget.position.set(0, 0, -6.5); camera.add(lightTarget);
+function dirLight(color, intensity, pos) { const l = new THREE.DirectionalLight(color, intensity); l.position.set(...pos); l.target = lightTarget; camera.add(l); return l; }
+dirLight(0xfff0e4, 2.4, [-4.5, 4.5, 2.5]);   // key
+const rimWarm = dirLight(0xff5236, 5.5, [3.2, 2.4, -13]);  // warm rim / back light
+dirLight(0x6d86ff, 1.9, [-3.8, 1.2, -12]);  // cool rim
+dirLight(0xff2a44, 0.9, [0.5, -5, -4]);     // under-glow
+scene.add(new THREE.HemisphereLight(0x4a1414, 0x060204, 0.5));
+
+/* ==========================================================================
+   3. Background: dark volumetric atmosphere with light shafts
+   ========================================================================== */
+const bgMat = new THREE.ShaderMaterial({
+  uniforms: { uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: U.uTime, uPulse: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
+  fragmentShader: `
+    uniform vec2 uRes; uniform float uTime; uniform float uPulse; varying vec2 vUv;
+    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+    float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a*vn(p); p = p*2.03 + 7.1; a *= 0.5; } return s; }
+    float shafts(vec2 p, vec2 src, float dirA, float width, float seed){
+      vec2 d = p - src; float r = length(d); float a = atan(d.y, d.x);
+      float cone = exp(-pow((a - dirA)/width, 2.0));
+      float s = vn(vec2(a*22.0 + seed, uTime*0.04)) * 0.65 + vn(vec2(a*57.0 - seed, uTime*0.07 + 4.0)) * 0.35;
+      s = pow(s, 3.0) * 2.4;
+      return s * cone * exp(-r*0.9) * smoothstep(0.0, 0.35, r);
+    }
+    void main(){
+      float asp = uRes.x / uRes.y;
+      vec2 p = (vUv - 0.5) * vec2(asp, 1.0);
+      float r = length(p * vec2(0.85, 1.0));
+      vec3 col = mix(vec3(0.010, 0.0025, 0.005), vec3(0.0008, 0.0004, 0.0012), smoothstep(0.0, 0.95, r));
+      // warm halo behind the heart (subsurface-like bloom of the backlight)
+      float halo = exp(-dot(p, p) * 4.2);
+      col += vec3(0.11, 0.008, 0.014) * halo * (0.55 + 0.45 * uPulse);
+      col += vec3(0.022, 0.002, 0.006) * exp(-dot(p, p) * 1.2);
+      // volumetric god rays
+      col += vec3(1.0, 0.50, 0.38) * shafts(p, vec2(-0.75*asp, 0.78), -0.85, 0.42, 0.0) * 0.045;
+      col += vec3(0.35, 0.45, 1.0) * shafts(p, vec2(0.85*asp, 0.85), -2.3, 0.33, 9.0) * 0.022;
+      // drifting haze
+      float hz = fbm(p*2.2 + vec2(uTime*0.012, -uTime*0.008));
+      col += vec3(0.022, 0.005, 0.008) * smoothstep(0.45, 0.9, hz) * (1.0 - smoothstep(0.2, 1.2, r));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+bg.frustumCulled = false; bg.renderOrder = -10;
+scene.add(bg);
+
+/* ---------- floating micro-particles (depth, bokeh) ---------- */
+function buildParticles(count) {
+  const g = new THREE.BufferGeometry();
+  const P = new Float32Array(count * 3), S = new Float32Array(count), R = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    P[i * 3] = (Math.random() - 0.5) * 14; P[i * 3 + 1] = (Math.random() - 0.5) * 10; P[i * 3 + 2] = (Math.random() - 0.5) * 14;
+    const u = Math.random(); S[i] = 0.6 + 3.2 * u * u * u; R[i] = Math.random();
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(S, 1));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(R, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uPR: { value: renderer.getPixelRatio() }, uFocus: { value: 6.5 } },
+    vertexShader: `
+      attribute float aSize; attribute float aSeed; uniform float uTime; uniform float uPR; uniform float uFocus;
+      varying float vA; varying float vS;
+      void main(){
+        vec3 box = vec3(14.0, 10.0, 14.0);
+        vec3 vel = vec3(sin(aSeed*31.0), 0.35 + 0.5*fract(aSeed*7.0), cos(aSeed*17.0)) * (0.05 + 0.06*fract(aSeed*13.0));
+        vec3 p = mod(position + vel*uTime + box*0.5, box) - box*0.5;
+        p.x += sin(uTime*0.3 + aSeed*40.0)*0.08; p.z += cos(uTime*0.27 + aSeed*25.0)*0.08;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float dist = -mv.z;
+        float coc = abs(dist - uFocus);
+        gl_PointSize = clamp(aSize * uPR * (14.0 / dist) * (1.0 + coc*coc*0.18), 1.0, 70.0 * uPR);
+        float tw = 0.65 + 0.35*sin(uTime*(0.6 + aSeed) + aSeed*60.0);
+        vA = tw / (1.0 + coc*coc*0.22) * smoothstep(0.4, 1.5, dist);
+        vS = aSeed;
+      }`,
+    fragmentShader: `
+      varying float vA; varying float vS;
+      void main(){
+        vec2 c = gl_PointCoord - 0.5; float d = length(c);
+        float a = smoothstep(0.5, 0.0, d); a *= a;
+        vec3 col = mix(vec3(1.0, 0.36, 0.24), vec3(1.0, 0.72, 0.55), fract(vS*5.0));
+        col = mix(col, vec3(0.45, 0.55, 1.0), step(0.88, fract(vS*11.0)));
+        gl_FragColor = vec4(col * a * vA * 0.55, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false;
+  return pts;
+}
+const particles = buildParticles(isSmall() ? 450 : 750);
+scene.add(particles);
+
+/* ==========================================================================
+   4. Tissue detail texture (tileable: normal.xy, colour variation, wetness)
+   ========================================================================== */
+function buildDetailTexture(N = 512) {
+  const rnd = (() => { let a = 1337; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  // periodic value noise
+  function makeNoise(px, py) {
+    const g = new Float32Array(px * py); for (let i = 0; i < g.length; i++) g[i] = rnd();
+    return (u, v) => { // u,v in [0,1)
+      const x = u * px, y = v * py; const xi = Math.floor(x), yi = Math.floor(y); const fx = x - xi, fy = y - yi;
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const x0 = ((xi % px) + px) % px, y0 = ((yi % py) + py) % py, x1 = (x0 + 1) % px, y1 = (y0 + 1) % py;
+      const a = g[x0 + y0 * px], b = g[x1 + y0 * px], c = g[x0 + y1 * px], d = g[x1 + y1 * px];
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+  }
+  const n4 = makeNoise(4, 4), n8 = makeNoise(8, 8), n16 = makeNoise(16, 16), n32 = makeNoise(32, 32), n64 = makeNoise(64, 64), n128 = makeNoise(128, 128);
+  const fib = makeNoise(10, 96), fib2 = makeNoise(18, 160);
+  const H = new Float32Array(N * N), V = new Float32Array(N * N), W = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N;
+    const warp = (n8(u, v) - 0.5) * 0.06;
+    const fibers = Math.pow(fib(u + warp, v + warp * 0.5), 1.6) * 0.6 + fib2(u - warp, v) * 0.4;
+    const fine = n32(u, v) * 0.5 + n64(u, v) * 0.3 + n128(u, v) * 0.2;
+    const i = x + y * N;
+    H[i] = fibers * 0.22 + fine * 0.62 + n16(u, v) * 0.16;
+    V[i] = Math.min(1, Math.max(0, (n4(u, v) * 0.55 + n16(u, v) * 0.45 - 0.2) * 1.5));
+    W[i] = Math.max(0, (n8(u + 0.3, v) * 0.6 + n32(u, v + 0.7) * 0.4 - 0.62) * 2.2);
+  }
+  // droplets / moisture beads (spherical caps)
+  for (let k = 0; k < 340; k++) {
+    const cx = rnd() * N, cy = rnd() * N; const r = 1.5 + Math.pow(rnd(), 3) * 9;
+    for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+      const d2 = (dx * dx + dy * dy) / (r * r); if (d2 >= 1) continue;
+      const xx = ((Math.round(cx) + dx) % N + N) % N, yy = ((Math.round(cy) + dy) % N + N) % N, i = xx + yy * N;
+      H[i] += Math.sqrt(1 - d2) * r * 0.05; W[i] = Math.max(W[i], 1 - d2 * d2);
+    }
+  }
+  const data = new Uint8Array(N * N * 4);
+  const s = 9.0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = x + y * N;
+    const hx = H[((x + 1) % N) + y * N] - H[((x - 1 + N) % N) + y * N];
+    const hy = H[x + ((y + 1) % N) * N] - H[x + ((y - 1 + N) % N) * N];
+    let nx = -hx * s, ny = -hy * s, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l;
+    data[i * 4] = Math.round((nx * 0.5 + 0.5) * 255); data[i * 4 + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+    data[i * 4 + 2] = Math.round(V[i] * 255); data[i * 4 + 3] = Math.round(Math.min(1, W[i]) * 255);
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+  return t;
+}
+
+/* ==========================================================================
+   5. Living-tissue material (beat deformation, triplanar wet detail, SSS, flow)
+   ========================================================================== */
+let AXIS_GLSL = '';
+const BEAT_GLSL = () => `
+uniform float uVent; uniform float uAtr; uniform float uKick; uniform float uWaveFront; uniform float uTime; uniform float uVenPulse;
+vec3 hRot(vec3 v, vec3 k, float a){ float c = cos(a), s = sin(a); return v*c + cross(k, v)*s + k*dot(k, v)*(1.0 - c); }
+vec3 beatDeform(vec3 p){
+  ${AXIS_GLSL}
+  vec3 d = p - HC; float ax = dot(d, HU); vec3 rad = d - HU*ax;
+  float wv = smoothstep(-0.06, 0.24, ax);
+  float sq = uVent * wv; float axc = max(ax, 0.0);
+  rad *= 1.0 - 0.085*sq*(0.55 + 0.45*smoothstep(0.0, 0.9, axc));
+  ax -= 0.075*sq*axc;
+  rad = hRot(rad, HU, 0.12*sq*min(axc, 1.4));
+  float wb = (1.0 - wv) * exp(-max(-ax, 0.0)*2.4);
+  ax += 0.05*uVent*wb;
+  vec3 q = HC + HU*ax + rad;
+  vec3 a1 = p - vec3(-0.56, 0.32, 0.0); vec3 a2 = p - vec3(0.10, 0.40, -0.44);
+  q -= a1 * 0.12*uAtr*exp(-dot(a1, a1)*5.0)*(1.0 - wv);
+  q -= a2 * 0.12*uAtr*exp(-dot(a2, a2)*5.0)*(1.0 - wv);
+  return q;
+}`;
+
+function livingMaterial(variant, params, extraUniforms = {}) {
+  const m = new THREE.MeshPhysicalMaterial(params);
+  m.defines = m.defines || {};
+  m.defines['HEART_' + variant] = '';
+  if (variant === 'BODY') m.defines.HEART_DETAIL = '';
+  m.customProgramCacheKey = () => 'heart-' + variant;
+  m.userData.u = extraUniforms;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U, extraUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+${BEAT_GLSL()}
+#if defined(HEART_BODY) || defined(HEART_VESSEL)
+attribute vec4 aGlow;
+#endif
+#ifdef HEART_VESSEL
+attribute float aR;
+#endif
+varying vec4 vGlow; varying vec3 vObjPos; varying vec3 vObjN; varying float vWave;`)
+      .replace('#include <beginnormal_vertex>', `
+float hWave = 0.0;
+vec4 hGlow = vec4(0.0);
+#if defined(HEART_BODY) || defined(HEART_VESSEL)
+  hGlow = aGlow;
+  hWave = aGlow.w > 0.5 ? exp(-pow((aGlow.z - uWaveFront) / 0.26, 2.0)) : (aGlow.w < -0.5 ? uVenPulse * (0.55 + 0.45*sin(aGlow.z*9.0 + uTime*2.0)) : 0.0);
+#endif
+vec3 hBase = position;
+#ifdef HEART_VESSEL
+  hBase += normal * aR * 0.34 * hWave;
+#endif
+#ifdef HEART_BODY
+  hBase += normal * 0.018 * hWave * clamp(aGlow.x + aGlow.y, 0.0, 1.0);
+#endif
+vec3 hDeformed;
+vec3 objectNormal;
+{
+  vec3 nn = normalize(normal);
+  vec3 tt = normalize(abs(nn.y) < 0.9 ? cross(nn, vec3(0.0, 1.0, 0.0)) : cross(nn, vec3(1.0, 0.0, 0.0)));
+  vec3 bb = cross(nn, tt);
+  hDeformed = beatDeform(hBase);
+  vec3 p1 = beatDeform(hBase + tt*0.012);
+  vec3 p2 = beatDeform(hBase + bb*0.012);
+  objectNormal = normalize(cross(p1 - hDeformed, p2 - hDeformed));
+}
+vGlow = hGlow; vWave = hWave; vObjPos = position; vObjN = normal;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = hDeformed;');
+
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uKick; uniform float uFlowT; uniform float uBright; uniform float uTime; uniform float uVent;
+uniform vec3 uRimDir; uniform mat3 uNMat;
+uniform vec3 uSSS; uniform vec3 uGlowA; uniform vec3 uGlowB;
+#ifdef HEART_DETAIL
+uniform sampler2D uDetail; uniform float uDetailScale; uniform float uDetailStrength;
+#endif
+varying vec4 vGlow; varying vec3 vObjPos; varying vec3 vObjN; varying float vWave;
+float hBand(float s, float dir){
+  float f = fract(s*2.4 - dir*uFlowT);
+  float g = fract(s*5.3 - dir*uFlowT*1.7 + 0.37);
+  return smoothstep(0.0, 0.07, f)*(1.0 - smoothstep(0.08, 0.5, f)) + 0.5*smoothstep(0.0, 0.05, g)*(1.0 - smoothstep(0.06, 0.3, g));
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+#ifdef HEART_DETAIL
+  vec3 hTn = normalize(vObjN);
+  vec3 hBw = pow(abs(hTn), vec3(4.0)); hBw /= (hBw.x + hBw.y + hBw.z);
+  vec3 hP = vObjPos * uDetailScale;
+  vec4 hTx = texture2D(uDetail, hP.zy); vec4 hTy = texture2D(uDetail, hP.xz + 0.31); vec4 hTz = texture2D(uDetail, hP.xy + 0.63);
+  vec3 hNx = vec3(hTx.xy*2.0 - 1.0, 0.0); hNx.z = sqrt(max(0.0, 1.0 - dot(hNx.xy, hNx.xy)));
+  vec3 hNy = vec3(hTy.xy*2.0 - 1.0, 0.0); hNy.z = sqrt(max(0.0, 1.0 - dot(hNy.xy, hNy.xy)));
+  vec3 hNz = vec3(hTz.xy*2.0 - 1.0, 0.0); hNz.z = sqrt(max(0.0, 1.0 - dot(hNz.xy, hNz.xy)));
+  hNx = vec3(hNx.xy + hTn.zy, abs(hNx.z)*hTn.x);
+  hNy = vec3(hNy.xy + hTn.xz, abs(hNy.z)*hTn.y);
+  hNz = vec3(hNz.xy + hTn.xy, abs(hNz.z)*hTn.z);
+  vec3 hDetN = normalize(hNx.zyx*hBw.x + hNy.xzy*hBw.y + hNz.xyz*hBw.z);
+  float hVar = hTx.z*hBw.x + hTy.z*hBw.y + hTz.z*hBw.z;
+  float hWet = hTx.w*hBw.x + hTy.w*hBw.y + hTz.w*hBw.z;
+  float hVesselness = clamp(vGlow.x + vGlow.y, 0.0, 1.0);
+  vec3 hc = diffuseColor.rgb;
+  hc *= mix(0.70, 1.22, hVar);
+  hc = mix(hc, hc*vec3(1.05, 0.45, 0.85), smoothstep(0.55, 0.95, hVar)*0.45*(1.0 - hVesselness));
+  hc = mix(hc, hc*vec3(1.25, 1.6, 1.2), smoothstep(0.2, 0.0, hVar)*0.25);
+  diffuseColor.rgb = hc;
+#endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#ifdef HEART_DETAIL
+  roughnessFactor = mix(roughnessFactor, 0.07, clamp(hWet, 0.0, 1.0));
+#endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifdef HEART_DETAIL
+  normal = normalize(normal + uNMat * (hDetN - hTn) * uDetailStrength * (1.0 - 0.75*hVesselness));
+#endif`)
+      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
+#if defined(USE_CLEARCOAT) && defined(HEART_DETAIL)
+  clearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.5));
+#endif`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(16.0));\n#include <opaque_fragment>')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  vec3 hV = normalize(vViewPosition);
+  float hNdV = clamp(dot(normal, hV), 0.0, 1.0);
+  float hFres = pow(1.0 - hNdV, 3.0);
+  vec3 hL = normalize(uRimDir);
+  float hTrans = pow(clamp(dot(hV, -normalize(hL + normal*0.5)), 0.0, 1.0), 3.0);
+#ifdef HEART_BODY
+  float hG = clamp(vGlow.x + vGlow.y, 0.0, 1.0);
+  totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.03 + 0.5*hFres + 1.15*hTrans) * (1.0 - 0.55*hG) * (1.0 + 0.4*uKick);
+  vec3 hGc = vGlow.x*uGlowA + vGlow.y*uGlowB;
+  totalEmissiveRadiance += hGc * uBright * (0.015 + 0.10*hBand(vGlow.z, vGlow.w) + 0.5*vWave);
+#endif
+#ifdef HEART_VESSEL
+  float hB = hBand(vGlow.z, vGlow.w);
+  totalEmissiveRadiance += uGlowA * uBright * (0.08 + 0.75*hB + 2.2*vWave);
+  totalEmissiveRadiance += uGlowB * uBright * hFres * 0.9;
+  totalEmissiveRadiance += uSSS * diffuseColor.rgb * hTrans * 1.2;
+#endif
+#ifdef HEART_DROP
+  totalEmissiveRadiance += uSSS * diffuseColor.rgb * (0.3*hFres + 0.8*hTrans);
+#endif
+}`);
+  };
+  return m;
+}
+
+/* ==========================================================================
+   6. Build the heart
+   ========================================================================== */
+const heart = new THREE.Group();
+scene.add(heart);
+const tmpM4 = new THREE.Matrix4();
+
+function geo(o, attrs) {
+  const g = new THREE.BufferGeometry();
+  for (const [name, arr, size] of attrs) g.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  g.setIndex(new THREE.BufferAttribute(o.index, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+async function init() {
+  const ldTxt = document.getElementById('ldTxt'), ldBar = document.getElementById('ldBar');
+  const tick = (p, msg) => new Promise((res) => { ldBar.style.width = (p * 100).toFixed(0) + '%'; if (msg) ldTxt.textContent = msg; setTimeout(res, 16); });
+  await tick(0.08, 'Формирую анатомию');
+  const H = await buildHeart({ cell: isSmall() ? 0.0175 : 0.0155, tick });
+  AXIS_GLSL = `const vec3 HC = vec3(${H.axis.C.map((v) => v.toFixed(4)).join(',')}); const vec3 HU = vec3(${H.axis.U.map((v) => v.toFixed(4)).join(',')});`;
+
+  const detail = buildDetailTexture(512);
+
+  const bodyMat = livingMaterial('BODY', {
+    vertexColors: true, roughness: 0.34, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.06,
+    ior: 1.42, specularIntensity: 0.7, envMapIntensity: 1.6,
+  }, {
+    uDetail: { value: detail }, uDetailScale: { value: 2.3 }, uDetailStrength: { value: 1.1 },
+    uSSS: { value: new THREE.Color(1.0, 0.2, 0.12) },
+    uGlowA: { value: new THREE.Color(1.0, 0.10, 0.06) }, uGlowB: { value: new THREE.Color(0.10, 0.22, 1.0) },
+  });
+  const body = new THREE.Mesh(geo(H.body, [['position', H.body.position, 3], ['normal', H.body.normal, 3], ['color', H.body.color, 3], ['aGlow', H.body.glow, 4]]), bodyMat);
+
+  const artMat = livingMaterial('VESSEL', {
+    color: new THREE.Color('#ff1830'), roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25,
+  }, {
+    uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) },
+    uGlowA: { value: new THREE.Color(1.0, 0.09, 0.05).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.42, 0.22).multiplyScalar(0.55) },
+  });
+  const veinMat = livingMaterial('VESSEL', {
+    color: new THREE.Color('#1b33e0'), roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.25,
+  }, {
+    uSSS: { value: new THREE.Color(0.6, 0.25, 0.55) },
+    uGlowA: { value: new THREE.Color(0.07, 0.20, 1.0).multiplyScalar(0.9) }, uGlowB: { value: new THREE.Color(1.0, 0.36, 0.40).multiplyScalar(0.45) },
+  });
+  const tube = (T) => geo(T, [['position', T.position, 3], ['normal', T.normal, 3], ['aGlow', T.glow, 4], ['aR', T.radius, 1]]);
+  const arteries = new THREE.Mesh(tube(H.arteries), artMat);
+  const veins = new THREE.Mesh(tube(H.veins), veinMat);
+
+  const dropMat = livingMaterial('DROP', {
+    color: new THREE.Color('#9c0d1d'), roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02,
+    ior: 1.33, specularIntensity: 1.0, envMapIntensity: 2.4,
+  }, { uSSS: { value: new THREE.Color(1.0, 0.3, 0.2) } });
+  const drops = new THREE.Mesh(geo(H.droplets, [['position', H.droplets.position, 3], ['normal', H.droplets.normal, 3]]), dropMat);
+
+  heart.add(body, arteries, veins, drops);
+  heart.userData.meshes = [body, arteries, veins, drops];
+  // frame the model: centre of the ventricles + arch
+  heart.position.set(-0.04, -0.42, 0.06);
+  heart.rotation.set(0.06, -0.18, 0.02);
+  heart.userData.base = { y: heart.position.y, rx: heart.rotation.x, ry: heart.rotation.y, rz: heart.rotation.z };
+
+  // warm-up compile (avoids a hitch on the first frame)
+  await tick(0.97, 'Компилирую шейдеры');
+  renderer.compile(scene, camera);
+  await tick(1.0, 'Готово');
+  document.body.classList.add('ready');
+  setTimeout(() => document.getElementById('loader').remove(), 1500);
+  window.__heartReady = true;
+}
+
+/* ==========================================================================
+   7. Post-processing: bloom + cinematic grade (vignette, grain, fringe)
+   ========================================================================== */
+const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(DPR());
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.55, 0.86);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: U.uTime, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+    void main(){
+      vec2 dc = vUv - 0.5; float r2 = dot(dc, dc);
+      vec2 off = dc * r2 * 0.010;
+      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      float vig = smoothstep(1.0, 0.22, length(dc * vec2(uRes.x/uRes.y, 1.0) * 0.82));
+      col *= mix(0.28, 1.0, vig);
+      col = pow(col, vec3(1.04, 1.0, 0.98));
+      float n = fract(sin(dot(vUv*uRes + fract(uTime*7.13)*913.0, vec2(12.9898, 78.233))) * 43758.5453);
+      col += (n - 0.5) * 0.022;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+composer.addPass(grade);
+
+/* ==========================================================================
+   8. Cardiac cycle, UI, loop
+   ========================================================================== */
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+const gauss = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
+function cycle(ph) {
+  // atrial systole (first, gentle) → ventricular systole (strong) → relaxation with elastic rebound
+  const atr = ph < 0.17 ? Math.sin(Math.PI * ph / 0.17) ** 2 : 0;
+  let ven = 0;
+  if (ph >= 0.14 && ph < 0.30) ven = easeOut((ph - 0.14) / 0.16);
+  else if (ph >= 0.30 && ph < 0.36) ven = 1;
+  else if (ph >= 0.36 && ph < 0.58) ven = 1 - easeInOut((ph - 0.36) / 0.22);
+  if (ph >= 0.56 && ph < 0.82) ven -= 0.09 * Math.sin(Math.PI * (ph - 0.56) / 0.26);
+  const kick = gauss(ph, 0.155, 0.02) + 0.7 * gauss(ph, 0.43, 0.02); // "lub" + "dub"
+  return { atr, ven, kick };
+}
+const ecgWave = (p) => 0.13 * gauss(p, 0.075, 0.024) - 0.12 * gauss(p, 0.150, 0.006) + 1.0 * gauss(p, 0.165, 0.0075) - 0.26 * gauss(p, 0.182, 0.007) + 0.3 * gauss(p, 0.43, 0.042);
+
+const ui = {
+  bpm: document.getElementById('bpm'), glow: document.getElementById('glow'),
+  bpmVal: document.getElementById('bpmVal'), bpmBig: document.getElementById('bpmBig'), glowVal: document.getElementById('glowVal'),
+  toggle: document.getElementById('toggle'), txt: document.getElementById('toggleTxt'),
+  icoP: document.getElementById('icoPause'), icoS: document.getElementById('icoPlay'), dot: document.getElementById('dot'),
+  ecg: document.getElementById('ecg'), hint: document.getElementById('hint'),
+};
+const state = { bpm: 60, bright: 1, running: true, phase: 0.62, time: 0 };
+function paintRange(el) { const p = (el.value - el.min) / (el.max - el.min) * 100; el.style.setProperty('--p', p + '%'); }
+ui.bpm.addEventListener('input', () => { state.bpm = +ui.bpm.value; ui.bpmVal.textContent = state.bpm; ui.bpmBig.textContent = state.bpm; paintRange(ui.bpm); });
+ui.glow.addEventListener('input', () => { state.bright = ui.glow.value / 100; ui.glowVal.textContent = ui.glow.value + '%'; U.uBright.value = state.bright; paintRange(ui.glow); });
+ui.toggle.addEventListener('click', () => {
+  state.running = !state.running;
+  ui.txt.textContent = state.running ? 'Пауза' : 'Старт';
+  ui.icoP.style.display = state.running ? '' : 'none'; ui.icoS.style.display = state.running ? 'none' : '';
+  ui.toggle.setAttribute('aria-pressed', String(!state.running));
+  if (!state.running) controls.autoRotate = false; else if (!userBusy) controls.autoRotate = true;
+});
+paintRange(ui.bpm); paintRange(ui.glow);
+
+let userBusy = false, idleTimer = 0;
+controls.addEventListener('start', () => { userBusy = true; controls.autoRotate = false; clearTimeout(idleTimer); ui.hint.classList.add('gone'); });
+controls.addEventListener('end', () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => { userBusy = false; if (state.running) controls.autoRotate = true; }, 5000); });
+
+// ECG mini-monitor
+const ecgCtx = ui.ecg.getContext('2d');
+const ecgBuf = new Float32Array(240); let ecgHead = 0, ecgAcc = 0;
+function sizeEcg() { const r = ui.ecg.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); ui.ecg.width = Math.max(10, r.width * d); ui.ecg.height = Math.max(10, r.height * d); }
+function drawEcg(dt) {
+  if (state.running) {
+    ecgAcc += dt * 70;
+    while (ecgAcc >= 1) { ecgAcc -= 1; ecgBuf[ecgHead] = ecgWave(state.phase); ecgHead = (ecgHead + 1) % ecgBuf.length; }
+  }
+  const w = ui.ecg.width, h = ui.ecg.height, n = ecgBuf.length;
+  ecgCtx.clearRect(0, 0, w, h);
+  ecgCtx.lineWidth = Math.max(1.2, h / 30); ecgCtx.lineJoin = 'round';
+  const grad = ecgCtx.createLinearGradient(0, 0, w, 0); grad.addColorStop(0, 'rgba(255,45,70,0)'); grad.addColorStop(0.75, 'rgba(255,60,80,.85)'); grad.addColorStop(1, '#ffb3a6');
+  ecgCtx.strokeStyle = grad; ecgCtx.shadowColor = '#ff2d46'; ecgCtx.shadowBlur = h / 5;
+  ecgCtx.beginPath();
+  for (let i = 0; i < n; i++) { const v = ecgBuf[(ecgHead + i) % n]; const x = (i / (n - 1)) * w, y = h * 0.68 - v * h * 0.55; i ? ecgCtx.lineTo(x, y) : ecgCtx.moveTo(x, y); }
+  ecgCtx.stroke();
+}
+
+// framing (fits the model on any aspect; lifts it above the panel on phones)
+function frame() {
+  const w = innerWidth, h = innerHeight, a = w / h;
+  camera.aspect = a;
+  const panel = document.getElementById('panel');
+  const portrait = isSmall() && a < 0.9;
+  const topRes = portrait ? 96 : 0, botRes = portrait ? panel.offsetHeight + 22 : 0;
+  const availH = Math.max(120, h - topRes - botRes);
+  const vh = THREE.MathUtils.degToRad(camera.fov) / 2, hh = Math.atan(Math.tan(vh) * a);
+  const dist = Math.max((1.7 / Math.tan(vh)) * (h / availH), 1.1 / Math.tan(hh)) * 1.04;
+  if (!frame.done) { camera.position.set(0.9, 0.35, dist).normalize().multiplyScalar(dist); frame.done = true; }
+  controls.maxDistance = Math.max(15, dist * 1.8);
+  const lift = (botRes - topRes) / 2;
+  if (lift) camera.setViewOffset(w, h, 0, lift, w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(DPR()); renderer.setSize(w, h, false);
+  composer.setPixelRatio(DPR()); composer.setSize(w, h);
+  bgMat.uniforms.uRes.value.set(w, h); grade.uniforms.uRes.value.set(w, h);
+  particles.material.uniforms.uPR.value = renderer.getPixelRatio();
+  sizeEcg();
+}
+addEventListener('resize', frame);
+frame();
+
+const clock = new THREE.Clock();
+function step(dt) {
+  if (state.running) { state.time += dt; state.phase = (state.phase + dt * state.bpm / 60) % 1; U.uFlowT.value += dt * (0.22 + 0.3 * state.bpm / 60); }
+  const c = cycle(state.phase);
+  U.uVent.value = c.ven; U.uAtr.value = c.atr; U.uKick.value = c.kick;
+  U.uWaveFront.value = ((state.phase - 0.15 + 1) % 1) * 5.2;
+  U.uVenPulse.value = 0.45 * gauss(state.phase, 0.66, 0.09) + 0.3 * gauss(state.phase, 0.04, 0.05) + 0.3 * gauss(state.phase, 1.04, 0.05);
+  U.uTime.value = state.time;
+  bgMat.uniforms.uPulse.value = 0.6 * c.ven + 0.6 * c.kick;
+  const b = heart.userData.base;
+  if (b) {
+    const t = state.time;
+    heart.position.y = b.y + Math.sin(t * 0.62) * 0.055;
+    heart.rotation.x = b.rx + Math.sin(t * 0.41) * 0.035 - c.ven * 0.012;
+    heart.rotation.y = b.ry + Math.sin(t * 0.23) * 0.05;
+    heart.rotation.z = b.rz + Math.sin(t * 0.33) * 0.025 + c.kick * 0.006;
+    heart.scale.setScalar(1 + c.kick * 0.008 + c.atr * 0.004);
+  }
+  ui.dot.style.transform = `scale(${1 + c.kick * 0.9})`; ui.dot.style.opacity = 0.45 + 0.55 * Math.min(1, c.kick + c.ven * 0.4);
+  if (!state.running) controls.autoRotate = false;
+  controls.update(dt);
+  camera.updateMatrixWorld(); heart.updateMatrixWorld();
+  tmpM4.multiplyMatrices(camera.matrixWorldInverse, heart.matrixWorld);
+  U.uNMat.value.getNormalMatrix(tmpM4);
+  composer.render(dt);
+  drawEcg(dt);
+}
+
+function loop() { requestAnimationFrame(loop); if (window.__manual) return; step(Math.min(clock.getDelta(), 0.05)); }
+loop();
+init().catch((e) => { console.error(e); const el = document.getElementById('err'); el.style.display = 'grid'; el.textContent = 'Ошибка инициализации: ' + e.message; });
+</script>
+</body>
+</html>
